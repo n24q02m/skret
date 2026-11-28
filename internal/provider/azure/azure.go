@@ -65,7 +65,12 @@ type Provider struct {
 	// flat, so this is a literal string prefix on sanitized names, not a
 	// hierarchy.
 	prefix string
+	// root is the configured path without a trailing "/", the path
+	// CanonicalKey names keys relative to.
+	root string
 }
+
+var _ provider.KeyNamer = (*Provider)(nil)
 
 // New creates an Azure Key Vault provider from resolved config. One of
 // cfg.VaultURL or cfg.VaultName is required; credentials come from the
@@ -80,12 +85,12 @@ func New(cfg *config.ResolvedConfig) (provider.SecretProvider, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &Provider{client: client, prefix: prefixFilter(cfg.Path)}, nil
+	return &Provider{client: client, prefix: prefixFilter(cfg.Path), root: strings.TrimRight(cfg.Path, "/")}, nil
 }
 
 // NewWithClient creates a provider with a custom secrets client (testing).
 func NewWithClient(client SecretsClient, prefix string) provider.SecretProvider {
-	return &Provider{client: client, prefix: prefixFilter(prefix)}
+	return &Provider{client: client, prefix: prefixFilter(prefix), root: strings.TrimRight(prefix, "/")}
 }
 
 func (p *Provider) Name() string { return "azure" }

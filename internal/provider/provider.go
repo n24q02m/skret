@@ -73,6 +73,22 @@ type VersionedReader interface {
 	GetVersion(ctx context.Context, key string, version int64) (*Secret, error)
 }
 
+// KeyNamer is implemented by providers that store a secret under a name
+// derived from its key in a way that is not one to one, so that several
+// spellings of a key read the same secret: Azure Key Vault rewrites
+// characters it cannot hold and compares names case-insensitively, OCI Vault
+// encodes "/" inside a key, and GCP Secret Manager drops a leading "/".
+//
+// CanonicalKey maps a key, as passed to Get or as returned by List, to the
+// one name shared by every spelling that reaches the same secret. A secret
+// under the configured path P is named P + "/" + its name relative to P
+// (P without a trailing "/"), so callers scope canonical names to P the way
+// they scope hierarchical keys. A key the provider cannot store is an error.
+// CanonicalKey does no I/O and is safe for concurrent use.
+type KeyNamer interface {
+	CanonicalKey(key string) (string, error)
+}
+
 // SecretProvider is the core abstraction for all secret backends.
 type SecretProvider interface {
 	Name() string

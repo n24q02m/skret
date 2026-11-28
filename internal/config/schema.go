@@ -218,8 +218,8 @@ type MCPConfig struct {
 	AllowedTools []string `yaml:"allowed_tools,omitempty"`
 	// AllowedKeys restricts which secret keys the MCP tools may read,
 	// list, or mutate. Entries are path.Match glob patterns matched against
-	// the whole key name (case-sensitive; `*` does not cross `/`). Empty
-	// means every key.
+	// the whole key name, relative to the environment path (case-sensitive;
+	// `*` does not cross `/`). Empty means every key.
 	AllowedKeys []string `yaml:"allowed_keys,omitempty"`
 	// DeniedKeys blocks secret keys from every MCP tool. Same glob syntax
 	// as AllowedKeys; a key matching any entry is denied even when it also

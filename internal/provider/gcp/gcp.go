@@ -136,6 +136,14 @@ func secretID(op, key string) (string, error) {
 	return id, nil
 }
 
+var _ provider.KeyNamer = (*Provider)(nil)
+
+// CanonicalKey implements provider.KeyNamer: it is the secret id a key is
+// stored under, so "/DB_PASSWORD" and "DB_PASSWORD" both name "DB_PASSWORD".
+func (p *Provider) CanonicalKey(key string) (string, error) {
+	return secretID("name", key)
+}
+
 func (p *Provider) Get(ctx context.Context, key string) (*provider.Secret, error) {
 	if p == nil || p.client == nil || key == "" {
 		return nil, provider.ErrNotFound

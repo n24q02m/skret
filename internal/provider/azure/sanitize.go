@@ -44,6 +44,35 @@ func sanitizeKey(key string) (string, error) {
 	return name, nil
 }
 
+// CanonicalKey implements provider.KeyNamer. Key Vault compares names
+// case-insensitively, so every key whose sanitized name folds to the same
+// lowercase name reads one secret, and that lowercase name is what
+// CanonicalKey reports. Under a configured path the sanitized path is the
+// leading part of every stored name: a name that starts with it and a dash
+// is reported as the path, "/" and the rest, so with path "myapp-prod-" the
+// keys "DB_URL", "DB-URL" and the listed name "myapp-prod-DB-URL" all name
+// "/myapp-prod-/db-url". Any other name lies outside the path and is
+// reported as is.
+func (p *Provider) CanonicalKey(key string) (string, error) {
+	name, err := sanitizeKey(key)
+	if err != nil {
+		return "", fmt.Errorf("azure: key %q: %w", key, err)
+	}
+	name = strings.ToLower(name)
+	if p.root == "" {
+		return name, nil
+	}
+	if rootName, err := sanitizeKey(p.root); err == nil {
+		if rest, ok := strings.CutPrefix(name, strings.ToLower(rootName)+"-"); ok {
+			return p.root + "/" + rest, nil
+		}
+		return name, nil
+	}
+	// The path holds no character Key Vault keeps, so it adds nothing to a
+	// stored name and every name lies under it.
+	return p.root + "/" + name, nil
+}
+
 // versionNumber folds a Key Vault version ID (a 32-char random hex string,
 // 128 bits) into the non-negative int64 space the provider contract uses.
 // The first 15 hex characters (60 bits) are taken directly; IDs that are

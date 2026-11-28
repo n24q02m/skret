@@ -55,6 +55,7 @@ type Provider struct {
 var (
 	_ provider.SecretProvider  = (*Provider)(nil)
 	_ provider.VersionedReader = (*Provider)(nil)
+	_ provider.KeyNamer        = (*Provider)(nil)
 )
 
 // regionOverrideProvider forces one region over the auth source's own
