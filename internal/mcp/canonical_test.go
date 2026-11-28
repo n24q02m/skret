@@ -322,6 +322,8 @@ func TestCanonicalPatternEdgeCases(t *testing.T) {
 		{"escaped literal", `A\*B`, `a\*b`, false},
 		{"escaped literal in canonical form", `a\*b`, "", true},
 		{"range that holds no character", `[z-a]*`, "", true},
+		{"negated class the provider rewrites", `[^A]*`, "", false},
+		{"negated class in canonical form", `[^a]*`, "", true},
 		{"name the provider cannot store", `BAD!*`, "", false},
 		{"literal spelled like a wildcard stand-in", `ZQ0ZQ*`, "", false},
 		{"class too wide to probe", "[\u4e00-\u9fa5]*", "", false},
@@ -561,4 +563,55 @@ func TestAzurePathListsNamesThatRead(t *testing.T) {
 	_, ok = get("-")
 	assert.False(t, ok, "a key naming the path itself is refused")
 	assert.Empty(t, vault.asked)
+}
+
+// A negated character class lists the characters a key may not hold, so it
+// too must be written as the provider names keys: on Key Vault the
+// allowed_keys entry [^A]* would admit ADMIN_SECRET, whose canonical name
+// admin-secret does not begin with A. The environment is refused instead,
+// and the class written in canonical form is served.
+func TestNegatedClassTheProviderRewritesRefusesItsEnvironment(t *testing.T) {
+	vault := &keyVault{secrets: map[string]string{
+		"myapp-prod-ADMIN-SECRET": "admin-1",
+		"myapp-prod-DB-URL":       "db-url-1",
+	}}
+	serve := func(policy string) *Server {
+		t.Helper()
+		dir := writeFixture(t, azurePathConfig+policy, nil)
+		s, err := New(Options{WorkDir: dir, Version: "test-1", AuditWriter: io.Discard})
+		require.NoError(t, err)
+		t.Cleanup(func() { _ = s.Close() })
+		s.openStore = func(o skret.Options) (secretStore, error) {
+			resolved, err := config.Resolve(s.cfg, config.ResolveOpts{Env: o.Env, Provider: o.Provider, Path: o.Path})
+			if err != nil {
+				return nil, err
+			}
+			return &providerStore{p: azure.NewWithClient(vault, resolved.Path), cfg: resolved}, nil
+		}
+		return s
+	}
+
+	s := serve(`  allowed_keys: ["[^A]*"]` + "\n")
+	for _, tc := range []struct{ tool, args string }{
+		{"skret_get", `{"key":"ADMIN_SECRET"}`},
+		{"skret_list", `{}`},
+	} {
+		text, isErr := toolText(t, toolCall(t, s, 2, tc.tool, tc.args))
+		require.True(t, isErr, "%s %s: %s", tc.tool, tc.args, text)
+		assert.Contains(t, text, `mcp.allowed_keys entry "[^A]*"`, tc.tool)
+		assert.Contains(t, text, `environment "prod"`, tc.tool)
+		assert.Contains(t, text, "write it with only the characters the provider keeps", tc.tool)
+	}
+	assert.Empty(t, vault.asked, "nothing of the refused environment is read")
+
+	s = serve(`  allowed_keys: ["[^a]*"]` + "\n")
+	text, isErr := toolText(t, toolCall(t, s, 3, "skret_list", `{}`))
+	require.False(t, isErr, text)
+	assert.Equal(t, `["db-url"]`, text)
+	text, isErr = toolText(t, toolCall(t, s, 4, "skret_get", `{"key":"ADMIN_SECRET"}`))
+	require.True(t, isErr, text)
+	assert.Contains(t, text, `key "admin-secret" is not permitted by mcp.allowed_keys`)
+	text, isErr = toolText(t, toolCall(t, s, 5, "skret_get", `{"key":"DB_URL"}`))
+	require.False(t, isErr, text)
+	assert.Equal(t, "db-url-1", text)
 }

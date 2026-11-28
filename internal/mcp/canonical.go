@@ -99,7 +99,6 @@ type patternTerm struct {
 	text     string
 	literal  rune
 	wildcard bool
-	negated  bool      // a class written [^...]
 	ranges   [][2]rune // a class's character ranges
 }
 
@@ -135,8 +134,9 @@ func canonicalPattern(namer provider.KeyNamer, root, pattern string) (hint strin
 // patternKept reports whether the provider names keys the way pattern is
 // written: its literal text, with every wildcard held by a placeholder,
 // names itself under root, and so does every character of each character
-// class between two letters. A negated class only excludes characters and
-// is not probed.
+// class between two letters. A negated class is probed too: the characters
+// it lists are the ones a key may not hold, and a character the provider
+// rewrites would let through every key spelled with it.
 func patternKept(namer provider.KeyNamer, root, pattern string) bool {
 	terms, valid := splitPattern(pattern)
 	if !valid {
@@ -202,10 +202,10 @@ func restoreWildcards(named string, holders [][2]string) (string, bool) {
 }
 
 // classesKept reports whether every character of every character class in
-// terms names itself between two letters.
+// terms, negated or not, names itself between two letters.
 func classesKept(namer provider.KeyNamer, root string, terms []patternTerm) bool {
 	for _, t := range terms {
-		if !t.wildcard || t.negated || t.ranges == nil {
+		if !t.wildcard || t.ranges == nil {
 			continue
 		}
 		probed := 0
@@ -271,7 +271,6 @@ func splitClass(s string) (patternTerm, int, bool) {
 	t := patternTerm{wildcard: true}
 	i := 1
 	if i < len(s) && s[i] == '^' {
-		t.negated = true
 		i++
 	}
 	for {
