@@ -4,6 +4,30 @@ All notable changes to this project will be documented in this file.
 
 <!-- version list -->
 
+## v1.44.0-beta.2 (2026-11-28)
+
+### Bug Fixes
+
+- Decode UTF-16 text in skret scan ([#1037](https://github.com/n24q02m/skret/pull/1037),
+  [`665b2ab`](https://github.com/n24q02m/skret/commit/665b2abefbd3d7157667a3224d19dbaa06777a79))
+
+- Judge skret mcp keys by the name the provider stores them under
+  ([#1038](https://github.com/n24q02m/skret/pull/1038),
+  [`317a829`](https://github.com/n24q02m/skret/commit/317a829af29d8a87ffb0bc371642c2af18a2e875))
+
+- Probe negated key pattern classes of skret mcp like any other class
+  ([#1038](https://github.com/n24q02m/skret/pull/1038),
+  [`317a829`](https://github.com/n24q02m/skret/commit/317a829af29d8a87ffb0bc371642c2af18a2e875))
+
+- Resolve skret mcp keys against the environment path
+  ([#1038](https://github.com/n24q02m/skret/pull/1038),
+  [`317a829`](https://github.com/n24q02m/skret/commit/317a829af29d8a87ffb0bc371642c2af18a2e875))
+
+- Resolve skret mcp keys against the environment path and the provider's key names
+  ([#1038](https://github.com/n24q02m/skret/pull/1038),
+  [`317a829`](https://github.com/n24q02m/skret/commit/317a829af29d8a87ffb0bc371642c2af18a2e875))
+
+
 ## v1.44.0-beta.1 (2026-11-27)
 
 ### Bug Fixes
