@@ -355,6 +355,9 @@ func (s *Server) authorizeKey(st *callState, raw string) (secretStore, keyRef, e
 	}
 	ref.leaf = leaf
 	st.keys = []string{leaf}
+	if e, nested := innerEnvOf(s.innerEnvs(st.env, root, c), leaf); nested {
+		return nil, keyRef{}, innerKeyErr(st.env, raw, e)
+	}
 	if err := s.checkKey(leaf); err != nil {
 		return nil, keyRef{}, err
 	}

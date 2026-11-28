@@ -14,13 +14,16 @@ import (
 // Some providers store a secret under a name derived from its key in a way
 // that is not one to one (provider.KeyNamer): Azure Key Vault rewrites
 // characters it cannot hold and compares names case-insensitively, OCI
-// Vault encodes "/" inside a key, GCP Secret Manager drops a leading "/".
-// Several spellings of a key then read one secret. The key policy, the
-// audit trail and every name a tool returns use the canonical name the
-// provider gives all of them, relative to the environment path, which is
-// the name skret_list shows, so no spelling reaches a secret the policy
-// refuses. Provider calls still pass the key as resolved, so a write names
-// a new secret exactly as the CLI does.
+// Vault encodes "/" inside a key, GCP Secret Manager drops a leading "/",
+// and AWS SSM Parameter Store reads a ":" suffix as a version or label
+// selector, an ARN as the parameter it names, and a name with surrounding
+// whitespace as the trimmed name. Several spellings of a key then read one
+// secret. The key policy, the audit trail and every name a tool returns
+// use the canonical name the provider gives all of them, relative to the
+// environment path, which is the name skret_list shows, and a key the
+// provider would read as another name is refused, so no spelling reaches a
+// secret the policy refuses. Provider calls still pass the key as
+// resolved, so a write names a new secret exactly as the CLI does.
 
 // keyNamerOf returns the key namer of the store's provider, or nil when the
 // provider stores every key under its own name.

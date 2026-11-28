@@ -296,12 +296,16 @@ func (s *Server) toolList(st *callState) (string, error) {
 		return "", err
 	}
 	namer := keyNamerOf(c)
+	inner := s.innerEnvs(env, root, c)
 	names := make([]string, 0, len(secrets))
 	seen := make(map[string]bool, len(secrets))
 	for _, sec := range secrets {
 		s.redactor.Add(sec.Value)
 		leaf, ok, err := canonicalLeaf(namer, root, sec.Key)
 		if err != nil || !ok || seen[leaf] || s.keyDecision(leaf) != "" {
+			continue
+		}
+		if _, nested := innerEnvOf(inner, leaf); nested {
 			continue
 		}
 		seen[leaf] = true
