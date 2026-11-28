@@ -509,8 +509,9 @@ func (f *fakeStore) Delete(_ context.Context, key string) error {
 	return nil
 }
 
-func (f *fakeStore) Config() *config.ResolvedConfig { return f.cfg }
-func (f *fakeStore) Close() error                   { return nil }
+func (f *fakeStore) Config() *config.ResolvedConfig    { return f.cfg }
+func (f *fakeStore) Provider() provider.SecretProvider { return nil }
+func (f *fakeStore) Close() error                      { return nil }
 
 const awsLikeConfig = `version: "1"
 default_env: prod

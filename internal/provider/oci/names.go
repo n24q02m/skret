@@ -85,6 +85,21 @@ func secretKeyFor(pathPrefix, name string) (key string, ok bool) {
 	return rp + "/" + leaf, true
 }
 
+// CanonicalKey implements provider.KeyNamer: it is the key the secret name
+// a key is stored under decodes back to under the configured path, so
+// "sub/X" and "sub-X" both name "/myapp/prod/sub-X".
+func (p *Provider) CanonicalKey(key string) (string, error) {
+	name, err := secretNameFor(p.path, key)
+	if err != nil {
+		return "", err
+	}
+	canonical, ok := secretKeyFor(p.path, name)
+	if !ok {
+		return "", fmt.Errorf("oci: key %q names no secret under the configured path %q", key, p.path)
+	}
+	return canonical, nil
+}
+
 // validSecretName reports whether name fits the OCI Vault secret-name rule:
 // 1-255 characters of letters, digits, periods, hyphens and underscores.
 func validSecretName(name string) bool {

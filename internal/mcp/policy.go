@@ -281,8 +281,9 @@ func (s *Server) keyPatternErr(field, pattern, env, root string) error {
 }
 
 // keyRef is a key argument resolved against the environment path: full is
-// the name the provider stores, leaf the name relative to the path that
-// the key policy, the audit trail and tool results use.
+// the key passed to the provider, as the CLI passes it, and leaf the
+// canonical name relative to the path (see canonicalLeaf) that the key
+// policy, the audit trail and tool results use.
 type keyRef struct {
 	full string
 	leaf string
@@ -297,12 +298,18 @@ func resolveKey(env, root, raw string) (keyRef, error) {
 	full, _ := config.ResolveKey(root, raw)
 	leaf, ok := leafOf(root, full)
 	if !ok {
-		return keyRef{}, deny(reasonKeyOutsidePath, skret.WithRemediation(
-			skret.NewError(skret.ExitValidationError, fmt.Sprintf("key %q is outside the path %s of environment %q", raw, root, env), nil),
-			"pass the key name relative to the environment path (for example DB_PASSWORD) or its full name under "+root+"/; "+
-				"a key of another environment is reached with that environment's env argument, which mcp.allowed_envs still governs"))
+		return keyRef{}, keyOutsidePathErr(env, root, raw)
 	}
 	return keyRef{full: full, leaf: leaf}, nil
+}
+
+// keyOutsidePathErr refuses a key that does not name a secret under root,
+// the path of env.
+func keyOutsidePathErr(env, root, raw string) error {
+	return deny(reasonKeyOutsidePath, skret.WithRemediation(
+		skret.NewError(skret.ExitValidationError, fmt.Sprintf("key %q is outside the path %s of environment %q", raw, root, env), nil),
+		"pass the key name relative to the environment path (for example DB_PASSWORD) or its full name under "+root+"/; "+
+			"a key of another environment is reached with that environment's env argument, which mcp.allowed_envs still governs"))
 }
 
 // authorize resolves the call's environment and that environment's path,
@@ -317,25 +324,39 @@ func (s *Server) authorize(st *callState) (string, error) {
 	return s.envPath(env)
 }
 
-// authorizeKey authorizes a call on one key: it resolves the environment,
-// resolves the key against the environment path and applies the key
-// policy to the relative name, recording the key on st for the audit
-// trail. It is the one place a key argument is resolved, and it touches no
-// provider, so a refused key that exists and one that does not answer
-// alike.
-func (s *Server) authorizeKey(st *callState, raw string) (keyRef, error) {
+// authorizeKey authorizes a call on one key and returns the client of the
+// call's environment with the resolved key: it resolves the environment,
+// resolves the key against the environment path, names it as the
+// environment's provider does (see canonicalLeaf) and applies the key
+// policy to that name, recording the key on st for the audit trail. It is
+// the one place a key argument is resolved. Opening the client reads no
+// secret, so a refused key that exists and one that does not answer alike.
+func (s *Server) authorizeKey(st *callState, raw string) (secretStore, keyRef, error) {
 	st.keys = []string{raw}
 	root, err := s.authorize(st)
 	if err != nil {
-		return keyRef{}, err
+		return nil, keyRef{}, err
 	}
 	ref, err := resolveKey(st.env, root, raw)
 	if err != nil {
-		return keyRef{}, err
+		return nil, keyRef{}, err
 	}
 	st.keys = []string{ref.leaf}
-	if err := s.checkKey(ref.leaf); err != nil {
-		return keyRef{}, err
+	c, _, err := s.clientFor(st.env)
+	if err != nil {
+		return nil, keyRef{}, err
 	}
-	return ref, nil
+	leaf, ok, err := canonicalLeaf(keyNamerOf(c), root, ref.full)
+	if err != nil {
+		return nil, keyRef{}, invalidKeyErr(st.env, raw, err)
+	}
+	if !ok {
+		return nil, keyRef{}, keyOutsidePathErr(st.env, root, raw)
+	}
+	ref.leaf = leaf
+	st.keys = []string{leaf}
+	if err := s.checkKey(leaf); err != nil {
+		return nil, keyRef{}, err
+	}
+	return c, ref, nil
 }

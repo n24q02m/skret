@@ -86,13 +86,16 @@ type Server struct {
 }
 
 // secretStore is the part of a skret client the tools use. *skret.Client
-// implements it; tests substitute a store that records its calls.
+// implements it; tests substitute a store that records its calls. Provider
+// is consulted only for the provider.KeyNamer of a provider that rewrites
+// key names, never for a provider call.
 type secretStore interface {
 	Get(ctx context.Context, key string) (*provider.Secret, error)
 	List(ctx context.Context) ([]*provider.Secret, error)
 	Set(ctx context.Context, key, value string, meta provider.SecretMeta) error
 	Delete(ctx context.Context, key string) error
 	Config() *config.ResolvedConfig
+	Provider() provider.SecretProvider
 	Close() error
 }
 
@@ -268,7 +271,9 @@ func (s *Server) defaultEnv() string {
 
 // clientFor resolves the environment for a tool call (arg overrides the
 // server default), enforces allowed_envs, and returns a cached skret
-// client for it.
+// client for it. A client whose provider does not name keys the way a key
+// pattern is written is closed and refused (see checkCanonicalPatterns),
+// and the next call tries again.
 func (s *Server) clientFor(argEnv string) (secretStore, string, error) {
 	env, err := s.resolveEnv(argEnv)
 	if err != nil {
@@ -287,6 +292,10 @@ func (s *Server) clientFor(argEnv string) (secretStore, string, error) {
 		Path:     s.opts.Path,
 	})
 	if err != nil {
+		return nil, env, err
+	}
+	if err := s.checkCanonicalPatterns(c, env); err != nil {
+		_ = c.Close()
 		return nil, env, err
 	}
 	s.clients[env] = c

@@ -275,11 +275,12 @@ func argEnv(args map[string]any) string {
 // Tool handlers ---------------------------------------------------------------
 
 // toolList returns the key names (never values) of the selected
-// environment that the key policy admits, relative to the environment
-// path, so each one is a valid skret_get key; a provider name outside the
-// path is left out. Every listed value is registered for redaction. The
-// list read is audited like skret_get so the trail shows every MCP access
-// scope.
+// environment that the key policy admits: the canonical names relative to
+// the environment path (see canonicalLeaf), each listed once, so each one
+// is a valid skret_get key; a provider name outside the path, or one the
+// provider cannot name, is left out. Every listed value is registered for
+// redaction. The list read is audited like skret_get so the trail shows
+// every MCP access scope.
 func (s *Server) toolList(st *callState) (string, error) {
 	st.wildcard = true
 	root, err := s.authorize(st)
@@ -294,12 +295,17 @@ func (s *Server) toolList(st *callState) (string, error) {
 	if err != nil {
 		return "", err
 	}
+	namer := keyNamerOf(c)
 	names := make([]string, 0, len(secrets))
+	seen := make(map[string]bool, len(secrets))
 	for _, sec := range secrets {
 		s.redactor.Add(sec.Value)
-		if leaf, ok := leafOf(root, sec.Key); ok && s.keyDecision(leaf) == "" {
-			names = append(names, leaf)
+		leaf, ok, err := canonicalLeaf(namer, root, sec.Key)
+		if err != nil || !ok || seen[leaf] || s.keyDecision(leaf) != "" {
+			continue
 		}
+		seen[leaf] = true
+		names = append(names, leaf)
 	}
 	if err := s.auditRead(c, env, "*"); err != nil {
 		return "", err
@@ -314,11 +320,7 @@ func (s *Server) toolGet(st *callState) (string, error) {
 	if !ok {
 		return "", argErr("skret_get", schemaGet)
 	}
-	ref, err := s.authorizeKey(st, key)
-	if err != nil {
-		return "", err
-	}
-	c, env, err := s.clientFor(st.env)
+	c, ref, err := s.authorizeKey(st, key)
 	if err != nil {
 		return "", err
 	}
@@ -327,7 +329,7 @@ func (s *Server) toolGet(st *callState) (string, error) {
 		return "", err
 	}
 	s.redactor.Add(sec.Value)
-	if err := s.auditRead(c, env, ref.full); err != nil {
+	if err := s.auditRead(c, st.env, ref.full); err != nil {
 		return "", err
 	}
 	return sec.Value, nil
@@ -463,12 +465,11 @@ func (s *Server) authorizeWrite(st *callState, tool, key string) (secretStore, s
 	if !argConfirm(st.args) {
 		return nil, "", keyRef{}, confirmErr(tool)
 	}
-	ref, err := s.authorizeKey(st, key)
+	c, ref, err := s.authorizeKey(st, key)
 	if err != nil {
 		return nil, st.env, keyRef{}, err
 	}
-	c, env, err := s.clientFor(st.env)
-	return c, env, ref, err
+	return c, st.env, ref, nil
 }
 
 // auditRead appends one mcp_read entry to the local provider's audit trail

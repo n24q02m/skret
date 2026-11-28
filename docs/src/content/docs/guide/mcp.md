@@ -45,12 +45,27 @@ key "/myapp/dev/DB_PASSWORD" is outside the path /myapp/prod of environment "pro
 remediation: pass the key name relative to the environment path (for example DB_PASSWORD) or its full name under /myapp/prod/; a key of another environment is reached with that environment's env argument, which mcp.allowed_envs still governs
 ```
 
-An environment without a path (a GCP environment, or a local one that sets none) uses key names and key patterns exactly as given.
+An environment without a path (a GCP environment, or a local one that sets none) uses key names and key patterns as given, apart from the provider rewrites described below.
 
 ```text
 skret-mcp: mcp.denied_keys entry "/myapp/prod/DB_PASSWORD" can never match a key of environment "prod", whose key names are relative to its path /myapp/prod
 remediation: key patterns are matched against key names relative to the environment path, as skret_list returns them; write it as "DB_PASSWORD" in /path/to/.skret.yaml, then restart the server
 ```
+
+### Providers that rewrite key names
+
+Azure Key Vault, OCI Vault and GCP Secret Manager store a secret under a name derived from its key, so several spellings of a key can reach the same secret. Key Vault turns every character other than a letter, a digit or `-` into `-` and compares names without regard to case, so `DB_URL`, `db.url` and `DB-URL` read one secret. OCI Vault stores a `/` inside a key as `-`, so `sub/KEY` and `sub-KEY` read one secret. GCP Secret Manager drops a leading `/`.
+
+For these providers the relative name of a key is the canonical name the provider gives all of its spellings: lowercase with only letters, digits and `-` for Key Vault, `/` inside the key written as `-` for OCI Vault. That name is what `skret_list` returns, what `allowed_keys` and `denied_keys` are matched against, what the audit trail records and what the write tools report, so every spelling of a key gets the same decision. With the Key Vault path `myapp-prod-`, the stored name `myapp-prod-DB-URL` is listed as `db-url`, and `DB_URL`, `DB.URL` and `db-url` all read it. The provider still receives the key as given, so a write creates the secret under the name `skret set` would use. A key that names no secret the provider can hold under the path, such as `-` for Key Vault, is refused before the provider is called.
+
+Key patterns must therefore use the canonical form. When the server first opens an environment whose provider would rewrite a character of a pattern, it refuses that environment and gives the pattern to write when it can work one out. Other environments are still served. Otherwise a denied `DB_*` on a Key Vault environment would leave `db-url` readable.
+
+```text
+skret-mcp: mcp.denied_keys entry "DB_*" does not match key names of environment "prod" as written: its azure provider stores key names in another form
+remediation: key patterns are matched against key names as skret_list returns them; write it as "db-*" in /path/to/.skret.yaml, then restart the server
+```
+
+When upgrading, rewrite any pattern that was written for one spelling of a key instead of its canonical name. For Key Vault, `DB_*` becomes `db-*`. For OCI Vault, `sub/*` becomes `sub-*`. Until then, the environment that pattern applies to is refused.
 
 ## Write gate (default off)
 
@@ -100,7 +115,7 @@ mcp:
 ```
 
 - **`allowed_tools`** lists the tools the server runs. Every entry must be a real tool name (a typo fails config load with the list of known names). It only narrows the set: a write tool still needs `allow_write: true`, and `skret_doctor` needs its own entry even though it is an alias of `skret_status`. A tool outside the list is refused on call. Once `allowed_tools` is set, `tools/list` shows exactly the tools a call can use: the listed tools, minus the write tools while `allow_write` is off. Without it, `tools/list` keeps listing all eight tools, write tools included, and a disabled write tool is refused only when called.
-- **`allowed_keys`** and **`denied_keys`** are glob patterns matched against the whole key name, relative to the environment path (see [Key names](#key-names)), with Go's [`path.Match`](https://pkg.go.dev/path#Match) syntax: `*` matches any run of characters except `/`, `?` matches one character, `[A-Z]` matches a character class, and `\` escapes a metacharacter. Matching is case-sensitive. A pattern `path.Match` cannot parse fails config load, and a pattern that cannot match a relative key name, such as a full name, stops the server at startup (see [Key names](#key-names)). A key that matches any `denied_keys` pattern is refused even when it also matches `allowed_keys`; with `allowed_keys` set, a key that matches none of its patterns is refused too.
+- **`allowed_keys`** and **`denied_keys`** are glob patterns matched against the whole key name, relative to the environment path (see [Key names](#key-names)), with Go's [`path.Match`](https://pkg.go.dev/path#Match) syntax: `*` matches any run of characters except `/`, `?` matches one character, `[A-Z]` matches a character class, and `\` escapes a metacharacter. Matching is case-sensitive. For Azure, OCI and GCP environments the name matched is the canonical name (see [Providers that rewrite key names](#providers-that-rewrite-key-names)). A pattern `path.Match` cannot parse fails config load, and a pattern that cannot match a relative key name, such as a full name, stops the server at startup (see [Key names](#key-names)). A key that matches any `denied_keys` pattern is refused even when it also matches `allowed_keys`; with `allowed_keys` set, a key that matches none of its patterns is refused too.
 - `skret_list` leaves out every key the key policy refuses, so a client only learns the names it may use. `skret_get`, `skret_set`, `skret_delete` and `skret_rotate` refuse such a key before the provider is called, so a refused key that exists and one that does not get the same answer.
 
 All of these filters are checked together on every call, and a call that fails any of them is refused. A refusal is an error result that names the field to change, never a secret value:
