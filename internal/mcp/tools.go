@@ -274,13 +274,16 @@ func argEnv(args map[string]any) string {
 
 // Tool handlers ---------------------------------------------------------------
 
-// toolList returns the key names (never values) the key policy admits for
-// the selected environment. Every listed value is registered for
-// redaction. The list read is audited like skret_get so the trail shows
-// every MCP access scope.
+// toolList returns the key names (never values) of the selected
+// environment that the key policy admits, relative to the environment
+// path, so each one is a valid skret_get key; a provider name outside the
+// path is left out. Every listed value is registered for redaction. The
+// list read is audited like skret_get so the trail shows every MCP access
+// scope.
 func (s *Server) toolList(st *callState) (string, error) {
 	st.wildcard = true
-	if err := s.authorize(st); err != nil {
+	root, err := s.authorize(st)
+	if err != nil {
 		return "", err
 	}
 	c, env, err := s.clientFor(st.env)
@@ -294,8 +297,8 @@ func (s *Server) toolList(st *callState) (string, error) {
 	names := make([]string, 0, len(secrets))
 	for _, sec := range secrets {
 		s.redactor.Add(sec.Value)
-		if s.keyDecision(sec.Key) == "" {
-			names = append(names, sec.Key)
+		if leaf, ok := leafOf(root, sec.Key); ok && s.keyDecision(leaf) == "" {
+			names = append(names, leaf)
 		}
 	}
 	if err := s.auditRead(c, env, "*"); err != nil {
@@ -311,20 +314,20 @@ func (s *Server) toolGet(st *callState) (string, error) {
 	if !ok {
 		return "", argErr("skret_get", schemaGet)
 	}
-	st.keys = []string{key}
-	if err := s.authorize(st, key); err != nil {
+	ref, err := s.authorizeKey(st, key)
+	if err != nil {
 		return "", err
 	}
 	c, env, err := s.clientFor(st.env)
 	if err != nil {
 		return "", err
 	}
-	sec, err := c.Get(context.Background(), key)
+	sec, err := c.Get(context.Background(), ref.full)
 	if err != nil {
 		return "", err
 	}
 	s.redactor.Add(sec.Value)
-	if err := s.auditRead(c, env, key); err != nil {
+	if err := s.auditRead(c, env, ref.full); err != nil {
 		return "", err
 	}
 	return sec.Value, nil
@@ -398,15 +401,15 @@ func (s *Server) toolSet(st *callState) (string, error) {
 	if !keyOK || !valOK {
 		return "", argErr("skret_set", shape)
 	}
-	c, env, err := s.authorizeWrite(st, "skret_set", key)
+	c, env, ref, err := s.authorizeWrite(st, "skret_set", key)
 	if err != nil {
 		return "", err
 	}
-	if err := c.Set(context.Background(), key, value, provider.SecretMeta{}); err != nil {
+	if err := c.Set(context.Background(), ref.full, value, provider.SecretMeta{}); err != nil {
 		return "", err
 	}
-	slog.Info("skret-mcp: set", "env", s.redact(env), "key", s.redact(key))
-	return fmt.Sprintf("set %s (env %s)", key, env), nil
+	slog.Info("skret-mcp: set", "env", s.redact(env), "key", s.redact(ref.leaf))
+	return fmt.Sprintf("set %s (env %s)", ref.leaf, env), nil
 }
 
 // toolDelete removes a secret (write-gated + confirmed per call).
@@ -416,15 +419,15 @@ func (s *Server) toolDelete(st *callState) (string, error) {
 	if !ok {
 		return "", argErr("skret_delete", shape)
 	}
-	c, env, err := s.authorizeWrite(st, "skret_delete", key)
+	c, env, ref, err := s.authorizeWrite(st, "skret_delete", key)
 	if err != nil {
 		return "", err
 	}
-	if err := c.Delete(context.Background(), key); err != nil {
+	if err := c.Delete(context.Background(), ref.full); err != nil {
 		return "", err
 	}
-	slog.Info("skret-mcp: delete", "env", s.redact(env), "key", s.redact(key))
-	return fmt.Sprintf("deleted %s (env %s)", key, env), nil
+	slog.Info("skret-mcp: delete", "env", s.redact(env), "key", s.redact(ref.leaf))
+	return fmt.Sprintf("deleted %s (env %s)", ref.leaf, env), nil
 }
 
 // toolRotate replaces a secret's value, recorded as a rotation in the
@@ -438,31 +441,34 @@ func (s *Server) toolRotate(st *callState) (string, error) {
 	if !keyOK || !valOK {
 		return "", argErr("skret_rotate", shape)
 	}
-	c, env, err := s.authorizeWrite(st, "skret_rotate", key)
+	c, env, ref, err := s.authorizeWrite(st, "skret_rotate", key)
 	if err != nil {
 		return "", err
 	}
 	ctx := local.WithAuditOp(context.Background(), local.AuditOpRotate)
-	if err := c.Set(ctx, key, value, provider.SecretMeta{}); err != nil {
+	if err := c.Set(ctx, ref.full, value, provider.SecretMeta{}); err != nil {
 		return "", err
 	}
-	slog.Info("skret-mcp: rotate", "env", s.redact(env), "key", s.redact(key))
-	return fmt.Sprintf("rotated %s (env %s)", key, env), nil
+	slog.Info("skret-mcp: rotate", "env", s.redact(env), "key", s.redact(ref.leaf))
+	return fmt.Sprintf("rotated %s (env %s)", ref.leaf, env), nil
 }
 
 // authorizeWrite requires the per-call confirmation of a write call, then
 // applies the environment and key policy, and returns the client for the
-// call's environment. The store is not touched before all three pass. The
-// confirmation is checked first, as it was before the key policy existed.
-func (s *Server) authorizeWrite(st *callState, tool, key string) (*skret.Client, string, error) {
+// call's environment and the resolved key. The store is not touched before
+// all three pass. The confirmation is checked first, as it was before the
+// key policy existed.
+func (s *Server) authorizeWrite(st *callState, tool, key string) (secretStore, string, keyRef, error) {
 	st.keys = []string{key}
 	if !argConfirm(st.args) {
-		return nil, "", confirmErr(tool)
+		return nil, "", keyRef{}, confirmErr(tool)
 	}
-	if err := s.authorize(st, key); err != nil {
-		return nil, st.env, err
+	ref, err := s.authorizeKey(st, key)
+	if err != nil {
+		return nil, st.env, keyRef{}, err
 	}
-	return s.clientFor(st.env)
+	c, env, err := s.clientFor(st.env)
+	return c, env, ref, err
 }
 
 // auditRead appends one mcp_read entry to the local provider's audit trail
@@ -470,7 +476,7 @@ func (s *Server) authorizeWrite(st *callState, tool, key string) (*skret.Client,
 // a file trail; cloud providers record access through their own audit
 // systems). A trail failure fails the tool call loudly: a silently dropped
 // audit line is exactly what the trail exists to prevent.
-func (s *Server) auditRead(c *skret.Client, env, keyName string) error {
+func (s *Server) auditRead(c secretStore, env, keyName string) error {
 	resolved := c.Config()
 	if resolved == nil || resolved.Provider != "local" || resolved.File == "" {
 		return nil

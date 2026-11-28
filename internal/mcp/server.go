@@ -17,6 +17,7 @@ package mcp
 
 import (
 	"bufio"
+	"context"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -30,6 +31,7 @@ import (
 
 	"github.com/n24q02m/skret/internal/config"
 	"github.com/n24q02m/skret/internal/logging"
+	"github.com/n24q02m/skret/internal/provider"
 	"github.com/n24q02m/skret/pkg/skret"
 )
 
@@ -78,12 +80,33 @@ type Server struct {
 	auditOut  io.Writer
 	auditPath string
 
-	mu      sync.Mutex
-	clients map[string]*skret.Client
+	mu        sync.Mutex
+	clients   map[string]secretStore
+	openStore func(skret.Options) (secretStore, error)
+}
+
+// secretStore is the part of a skret client the tools use. *skret.Client
+// implements it; tests substitute a store that records its calls.
+type secretStore interface {
+	Get(ctx context.Context, key string) (*provider.Secret, error)
+	List(ctx context.Context) ([]*provider.Secret, error)
+	Set(ctx context.Context, key, value string, meta provider.SecretMeta) error
+	Delete(ctx context.Context, key string) error
+	Config() *config.ResolvedConfig
+	Close() error
+}
+
+// openClient builds the skret client of one environment.
+func openClient(opts skret.Options) (secretStore, error) {
+	c, err := skret.New(opts)
+	if err != nil {
+		return nil, err
+	}
+	return c, nil
 }
 
 // New discovers and loads the .skret.yaml for opts.WorkDir and validates
-// the MCP policy (allowed_envs, audit_log). No provider is constructed
+// the MCP policy (allowed_envs, key patterns, audit_log). No provider is constructed
 // here: clients are created lazily per requested environment so a broken
 // credential in one environment never blocks serving the others.
 func New(opts Options) (*Server, error) {
@@ -107,7 +130,8 @@ func New(opts Options) (*Server, error) {
 		sessionID: newSessionID(),
 		redactor:  logging.NewRedactor(),
 		auditOut:  opts.AuditWriter,
-		clients:   map[string]*skret.Client{},
+		clients:   map[string]secretStore{},
+		openStore: openClient,
 	}
 	if s.auditOut == nil {
 		s.auditOut = os.Stderr
@@ -120,6 +144,12 @@ func New(opts Options) (*Server, error) {
 		return nil, skret.WithRemediation(
 			skret.NewError(skret.ExitConfigError, fmt.Sprintf("skret-mcp: environment %q is not in mcp.allowed_envs", env), nil),
 			"add "+env+" to mcp.allowed_envs in "+cfgPath+", or start with a different --env")
+	}
+
+	// Likewise a key pattern that no key name of a reachable environment
+	// can match: a denied pattern of that kind would never deny anything.
+	if err := s.checkKeyPatterns(); err != nil {
+		return nil, err
 	}
 
 	// Likewise an audit file that cannot be written: no tool call may run
@@ -239,7 +269,7 @@ func (s *Server) defaultEnv() string {
 // clientFor resolves the environment for a tool call (arg overrides the
 // server default), enforces allowed_envs, and returns a cached skret
 // client for it.
-func (s *Server) clientFor(argEnv string) (*skret.Client, string, error) {
+func (s *Server) clientFor(argEnv string) (secretStore, string, error) {
 	env, err := s.resolveEnv(argEnv)
 	if err != nil {
 		return nil, env, err
@@ -250,7 +280,7 @@ func (s *Server) clientFor(argEnv string) (*skret.Client, string, error) {
 	if c, ok := s.clients[env]; ok {
 		return c, env, nil
 	}
-	c, err := skret.New(skret.Options{
+	c, err := s.openStore(skret.Options{
 		WorkDir:  s.opts.WorkDir,
 		Env:      env,
 		Provider: s.opts.Provider,
