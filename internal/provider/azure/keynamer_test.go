@@ -46,10 +46,9 @@ func TestCanonicalKeyIsTheVaultNameTheReadAsksFor(t *testing.T) {
 	ctx := context.Background()
 	for _, tc := range []struct {
 		path, prefix, want string
-		listed             bool
 	}{
-		{path: "/myapp-prod-", prefix: "myapp-prod-", want: "/myapp-prod-/db-password", listed: true},
-		{path: "", prefix: "", want: "db-password", listed: true},
+		{path: "/myapp-prod-", prefix: "myapp-prod-", want: "/myapp-prod-/db-password"},
+		{path: "", prefix: "", want: "db-password"},
 		{path: "/myapp/prod", prefix: "myapp-prod-", want: "/myapp/prod/db-password"},
 		// A path with no character Key Vault keeps adds nothing to a name.
 		{path: "/_", prefix: "", want: "/_/db-password"},
@@ -78,9 +77,6 @@ func TestCanonicalKeyIsTheVaultNameTheReadAsksFor(t *testing.T) {
 				}
 				assert.Equal(t, want, got, key)
 				assert.Equal(t, tc.want, got, key)
-			}
-			if !tc.listed {
-				return
 			}
 			listed, err := p.List(ctx, "")
 			require.NoError(t, err)

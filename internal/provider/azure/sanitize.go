@@ -50,9 +50,9 @@ func sanitizeKey(key string) (string, error) {
 // CanonicalKey reports. Under a configured path the sanitized path is the
 // leading part of every stored name: a name that starts with it and a dash
 // is reported as the path, "/" and the rest, so with path "myapp-prod-" the
-// keys "DB_URL", "DB-URL" and the listed name "myapp-prod-DB-URL" all name
-// "/myapp-prod-/db-url". Any other name lies outside the path and is
-// reported as is.
+// keys "DB_URL", "DB-URL", the stored name "myapp-prod-DB-URL" and the
+// listed key "/myapp-prod-/DB-URL" all name "/myapp-prod-/db-url". Any
+// other name lies outside the path and is reported as is.
 func (p *Provider) CanonicalKey(key string) (string, error) {
 	name, err := sanitizeKey(key)
 	if err != nil {

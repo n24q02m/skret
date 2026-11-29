@@ -41,7 +41,7 @@ environments:
     provider: azure
     vault_name: my-vault # derives https://my-vault.vault.azure.net
     # vault_url: https://my-vault.vault.azure.net/   # alternative (sovereign clouds need this)
-    path: myapp-prod- # optional name-prefix filter (see below)
+    path: myapp-prod- # optional, scopes keys to myapp-prod-* names (see below)
 ```
 
 For sovereign clouds (Azure Government, China), set `vault_url` explicitly —
@@ -65,10 +65,20 @@ The mapping is deterministic but **not injective**: `db_url` and `db-url`
 both store as `db-url`. Pick one spelling per key in `required:`/`exclude:`
 lists (those lists are matched against the sanitized names skret reports).
 
-The optional `path` field is a literal **name-prefix filter** applied by
-`list`, `env`, and `run` — e.g. `path: myapp-prod-` scopes those commands to
-names beginning with `myapp-prod-`. It is not a hierarchy and is never
-prepended to keys.
+The optional `path` field scopes an environment to the secrets stored under
+it. Key Vault names are flat, so a key under the path is stored as the
+sanitized path, a dash and the sanitized key: with `path: /myapp/prod` (or
+`path: myapp-prod-`), `skret set DB_URL` stores `myapp-prod-DB-URL`, and
+`get` and `delete` add the path the same way.
+
+`list`, `env`, and `run` read the secrets whose names begin with the
+sanitized path and a dash, matched case-insensitively as Key Vault compares
+names. `list` shows each one as the path, `/` and the rest of the name
+(`/myapp/prod/DB-URL`, or `/myapp-prod-/DB-URL`), a key that `get` reads
+back. `env` and `run` leave the path out of the variable name, so
+`myapp-prod-DB-URL` becomes `DB_URL`, the name `required:` and `exclude:`
+match. The scope is whole name segments: `path: /myapp` covers `myapp-*`
+names, not `myappx-*`.
 
 ## Versioning
 
@@ -111,7 +121,7 @@ skret set DB_URL "postgres://prod-host/db"
 # Get a secret
 skret get DB_URL
 
-# List secrets (scope with the optional path prefix)
+# List secrets (under the optional path)
 skret list
 
 # Run with injected env vars
