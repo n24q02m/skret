@@ -37,6 +37,33 @@ var identityKeys = map[string]string{
 	"oci":   "app-eu_NOTE",
 }
 
+// proxyProfile is a shared AWS configuration whose profile proxy sends
+// every request to one endpoint; plainProfile names a profile plain that
+// sets none.
+const (
+	proxyProfile = "[profile proxy]\nendpoint_url = http://127.0.0.1:1\n"
+	plainProfile = "[profile plain]\nregion = placeholder-region-1\n"
+)
+
+// isolateAWSSharedConfig points the AWS SDK at a shared configuration file
+// holding sharedConfig and skret at an empty credential store, and clears
+// the variables that select a profile or an endpoint, so a test reads no
+// configuration of the machine it runs on.
+func isolateAWSSharedConfig(t *testing.T, sharedConfig string) {
+	t.Helper()
+	dir := t.TempDir()
+	configFile, credentialsFile := filepath.Join(dir, "config"), filepath.Join(dir, "credentials")
+	require.NoError(t, os.WriteFile(configFile, []byte(sharedConfig), 0o600))
+	require.NoError(t, os.WriteFile(credentialsFile, nil, 0o600))
+	t.Setenv("AWS_CONFIG_FILE", configFile)
+	t.Setenv("AWS_SHARED_CREDENTIALS_FILE", credentialsFile)
+	t.Setenv("HOME", dir)
+	t.Setenv("USERPROFILE", dir)
+	for _, k := range []string{"AWS_PROFILE", "AWS_DEFAULT_PROFILE", "SKRET_PROFILE", "SKRET_KEYRING", "AWS_ENDPOINT_URL", "AWS_ENDPOINT_URL_SSM", "AWS_IGNORE_CONFIGURED_ENDPOINT_URLS"} {
+		t.Setenv(k, "")
+	}
+}
+
 // identityServer serves cfg with every environment opening one store of
 // providerName that holds, under the key of identityKeys, the secret
 // identityNote. setup prepares the directory of a local fixture.
@@ -79,6 +106,7 @@ type identityCase struct {
 	provider     string
 	outer, inner string            // the environment fields after provider and path
 	vars         map[string]string // provider variables the case sets
+	sharedConfig string            // the shared AWS configuration file
 	setup        func(t *testing.T, dir string)
 	distinct     bool // whether the two environments are on different stores
 }
@@ -87,6 +115,7 @@ func identityCases() map[string]identityCase {
 	oneVault := ociFields
 	otherVault := strings.ReplaceAll(ociFields, "vault.oc1..placeholder", "vault.oc1..placeholder-other")
 	upperVault := strings.ReplaceAll(ociFields, "ocid1.vault.oc1..placeholder", "OCID1.VAULT.OC1..PLACEHOLDER")
+	spacedVault := strings.ReplaceAll(ociFields, "ocid1.vault.oc1..placeholder", `" ocid1.vault.oc1..placeholder "`)
 	return map[string]identityCase{
 		"aws two regions": {provider: "aws", outer: "    region: placeholder-region-1\n", inner: "    region: placeholder-region-2\n", distinct: true},
 		"aws one region":  {provider: "aws", outer: "    region: placeholder-region-1\n", inner: "    region: placeholder-region-1\n"},
@@ -105,6 +134,18 @@ func identityCases() map[string]identityCase {
 		},
 		"aws fips pseudo-region": {provider: "aws", outer: "    region: us-east-1\n", inner: "    region: fips-us-east-1\n"},
 		"aws region case":        {provider: "aws", outer: "    region: us-east-1\n", inner: "    region: US-EAST-1\n"},
+		"aws outer profile endpoint": {
+			provider: "aws", outer: "    region: placeholder-region-1\n    profile: proxy\n", inner: "    region: placeholder-region-2\n",
+			sharedConfig: proxyProfile,
+		},
+		"aws inner profile endpoint": {
+			provider: "aws", outer: "    region: placeholder-region-1\n", inner: "    region: placeholder-region-2\n    profile: proxy\n",
+			sharedConfig: proxyProfile,
+		},
+		"aws profile without endpoint": {
+			provider: "aws", outer: "    region: placeholder-region-1\n    profile: plain\n", inner: "    region: placeholder-region-2\n    profile: plain\n",
+			sharedConfig: plainProfile, distinct: true,
+		},
 
 		"local two files": {
 			provider: "local", outer: "    file: .secrets.dev.yaml\n", inner: "    file: .secrets.eu.yaml\n",
@@ -124,12 +165,16 @@ func identityCases() map[string]identityCase {
 		"oci two vaults":   {provider: "oci", outer: oneVault, inner: otherVault, distinct: true},
 		"oci one vault":    {provider: "oci", outer: oneVault, inner: oneVault},
 		"oci vault case":   {provider: "oci", outer: oneVault, inner: upperVault},
+		"oci vault space":  {provider: "oci", outer: oneVault, inner: spacedVault},
 		"azure two vaults": {provider: "azure", outer: "    vault_name: placeholder-vault\n", inner: "    vault_name: placeholder-other\n", distinct: true},
 		"azure one vault by name and url": {
 			provider: "azure", outer: "    vault_name: placeholder-vault\n", inner: "    vault_url: https://placeholder-vault.vault.azure.net\n",
 		},
 		"azure vault url case": {
 			provider: "azure", outer: "    vault_url: https://placeholder-vault.vault.azure.net\n", inner: "    vault_url: https://PLACEHOLDER-VAULT.vault.azure.net/\n",
+		},
+		"azure vault url on another host": {
+			provider: "azure", outer: "    vault_name: placeholder-vault\n", inner: "    vault_url: https://placeholder-other.proxy.example\n",
 		},
 	}
 }
@@ -144,6 +189,7 @@ func TestInnerPathOnAnotherStoreIsNotRefused(t *testing.T) {
 	for _, name := range slices.Sorted(maps.Keys(cases)) {
 		tc := cases[name]
 		t.Run(name, func(t *testing.T) {
+			isolateAWSSharedConfig(t, tc.sharedConfig)
 			for _, k := range []string{"AWS_REGION", "SKRET_REGION", "AWS_ENDPOINT_URL", "AWS_ENDPOINT_URL_SSM"} {
 				t.Setenv(k, tc.vars[k])
 			}
@@ -183,10 +229,11 @@ func TestDistinctStores(t *testing.T) {
 	}
 	ociVaultA, ociVaultB := "ocid1.vault.oc1..placeholder-a", "ocid1.vault.oc1..placeholder-b"
 	for _, tc := range []struct {
-		name     string
-		a, b     config.ResolvedConfig
-		vars     map[string]string
-		distinct bool
+		name         string
+		a, b         config.ResolvedConfig
+		vars         map[string]string
+		sharedConfig string
+		distinct     bool
 	}{
 		{name: "local two files", a: config.ResolvedConfig{Provider: "local", File: dev}, b: config.ResolvedConfig{Provider: "local", File: eu}, distinct: true},
 		{name: "local one file", a: config.ResolvedConfig{Provider: "local", File: dev}, b: config.ResolvedConfig{Provider: "local", File: dev}},
@@ -207,10 +254,33 @@ func TestDistinctStores(t *testing.T) {
 			name: "aws ssm endpoint", a: config.ResolvedConfig{Provider: "aws", Region: "eu-west-1"}, b: config.ResolvedConfig{Provider: "aws", Region: "us-east-2"},
 			vars: map[string]string{"AWS_ENDPOINT_URL_SSM": "http://127.0.0.1:1"},
 		},
+		{
+			name: "aws profile endpoint", a: config.ResolvedConfig{Provider: "aws", Region: "eu-west-1", Profile: "proxy"},
+			b: config.ResolvedConfig{Provider: "aws", Region: "us-east-2"}, sharedConfig: proxyProfile,
+		},
+		{
+			name: "aws profile services endpoint", a: config.ResolvedConfig{Provider: "aws", Region: "eu-west-1", Profile: "proxy"},
+			b:            config.ResolvedConfig{Provider: "aws", Region: "us-east-2"},
+			sharedConfig: "[profile proxy]\nservices = local\n[services local]\nssm =\n  endpoint_url = http://127.0.0.1:1\n",
+		},
+		{
+			name: "aws default profile endpoint", a: config.ResolvedConfig{Provider: "aws", Region: "eu-west-1"},
+			b: config.ResolvedConfig{Provider: "aws", Region: "us-east-2"}, sharedConfig: "[default]\nendpoint_url = http://127.0.0.1:1\n",
+		},
+		{
+			name: "aws missing profile", a: config.ResolvedConfig{Provider: "aws", Region: "eu-west-1", Profile: "absent"},
+			b: config.ResolvedConfig{Provider: "aws", Region: "us-east-2"}, sharedConfig: plainProfile,
+		},
+		{
+			name: "aws profile without endpoint", a: config.ResolvedConfig{Provider: "aws", Region: "eu-west-1", Profile: "plain"},
+			b: config.ResolvedConfig{Provider: "aws", Region: "us-east-2", Profile: "plain"}, sharedConfig: plainProfile, distinct: true,
+		},
 		{name: "oci two vaults", a: config.ResolvedConfig{Provider: "oci", VaultID: ociVaultA}, b: config.ResolvedConfig{Provider: "oci", VaultID: ociVaultB}, distinct: true},
 		{name: "oci one vault", a: config.ResolvedConfig{Provider: "oci", VaultID: ociVaultA}, b: config.ResolvedConfig{Provider: "oci", VaultID: ociVaultA}},
 		{name: "oci vault case", a: config.ResolvedConfig{Provider: "oci", VaultID: ociVaultA}, b: config.ResolvedConfig{Provider: "oci", VaultID: strings.ToUpper(ociVaultA)}},
 		{name: "oci vault unset", a: config.ResolvedConfig{Provider: "oci", VaultID: ociVaultA}, b: config.ResolvedConfig{Provider: "oci"}},
+		{name: "oci vault space", a: config.ResolvedConfig{Provider: "oci", VaultID: ociVaultA}, b: config.ResolvedConfig{Provider: "oci", VaultID: " " + ociVaultA + "\t"}},
+		{name: "oci vault blank", a: config.ResolvedConfig{Provider: "oci", VaultID: ociVaultA}, b: config.ResolvedConfig{Provider: "oci", VaultID: "  "}},
 		{
 			name: "azure two vaults", a: config.ResolvedConfig{Provider: "azure", VaultName: "placeholder-a"},
 			b: config.ResolvedConfig{Provider: "azure", VaultURL: "https://placeholder-b.vault.azure.net"}, distinct: true,
@@ -223,6 +293,22 @@ func TestDistinctStores(t *testing.T) {
 			name: "azure one vault name in another cloud", a: config.ResolvedConfig{Provider: "azure", VaultURL: "https://placeholder-a.vault.azure.net"},
 			b: config.ResolvedConfig{Provider: "azure", VaultURL: "https://placeholder-a.vault.azure.cn"},
 		},
+		{
+			name: "azure two vaults in two sovereign clouds", a: config.ResolvedConfig{Provider: "azure", VaultURL: "https://placeholder-a.vault.usgovcloudapi.net"},
+			b: config.ResolvedConfig{Provider: "azure", VaultURL: "https://placeholder-b.vault.azure.cn"}, distinct: true,
+		},
+		{
+			name: "azure vault url on another host", a: config.ResolvedConfig{Provider: "azure", VaultName: "placeholder-a"},
+			b: config.ResolvedConfig{Provider: "azure", VaultURL: "https://placeholder-b.proxy.example"},
+		},
+		{
+			name: "azure vault url under a vault host", a: config.ResolvedConfig{Provider: "azure", VaultName: "placeholder-a"},
+			b: config.ResolvedConfig{Provider: "azure", VaultURL: "https://placeholder-b.proxy.vault.azure.net"},
+		},
+		{
+			name: "azure vault url without a vault name", a: config.ResolvedConfig{Provider: "azure", VaultName: "placeholder-a"},
+			b: config.ResolvedConfig{Provider: "azure", VaultURL: "https://vault.azure.net"},
+		},
 		{name: "azure vault unset", a: config.ResolvedConfig{Provider: "azure", VaultName: "placeholder-a"}, b: config.ResolvedConfig{Provider: "azure"}},
 		{
 			name: "azure vault url invalid", a: config.ResolvedConfig{Provider: "azure", VaultName: "placeholder-a"},
@@ -231,6 +317,7 @@ func TestDistinctStores(t *testing.T) {
 		{name: "gcp two projects", a: config.ResolvedConfig{Provider: "gcp", Project: "placeholder-a"}, b: config.ResolvedConfig{Provider: "gcp", Project: "placeholder-b"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
+			isolateAWSSharedConfig(t, tc.sharedConfig)
 			for _, k := range []string{"AWS_ENDPOINT_URL", "AWS_ENDPOINT_URL_SSM"} {
 				t.Setenv(k, tc.vars[k])
 			}

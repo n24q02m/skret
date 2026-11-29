@@ -10,6 +10,7 @@ import (
 
 	"github.com/n24q02m/skret/internal/config"
 	"github.com/n24q02m/skret/internal/provider"
+	skaws "github.com/n24q02m/skret/internal/provider/aws"
 	"github.com/n24q02m/skret/internal/provider/azure"
 	"github.com/n24q02m/skret/pkg/skret"
 )
@@ -86,21 +87,24 @@ func (s *Server) innerEnvs(env, root string, c secretStore) ([]innerEnv, error) 
 // distinctStores reports whether a and b, environments on one provider,
 // keep their secrets in different stores. Only what tells two stores
 // apart without doubt counts: two local files that both exist and are not
-// one file, by any spelling or link; two AWS region codes, while no
-// endpoint override may send both to one endpoint; two OCI vault OCIDs,
-// case folded; two Key Vault names. Every other pair is taken as one
-// store, among them a local file not yet created, an AWS region left to
-// the shared configuration, the same vault name in two clouds, and every
-// GCP pair, which holds no path.
+// one file, by any spelling or link; two AWS region codes, while neither
+// client has a configured endpoint that may send both to one endpoint;
+// two OCI vault OCIDs, compared without surrounding space and case folded;
+// two Key Vault names read from vault hosts of a known Azure cloud. Every
+// other pair is taken as one store, among them a local file not yet
+// created, an AWS region left to the shared configuration, a vault URL on
+// any other host, the same vault name in two clouds, and every GCP pair,
+// which holds no path.
 func distinctStores(a, b *config.ResolvedConfig) bool {
 	switch a.Provider {
 	case "local":
 		return distinctFiles(a.File, b.File)
 	case "aws":
-		return os.Getenv("AWS_ENDPOINT_URL_SSM") == "" && os.Getenv("AWS_ENDPOINT_URL") == "" &&
-			awsRegion(a.Region) && awsRegion(b.Region) && a.Region != b.Region
+		return awsRegion(a.Region) && awsRegion(b.Region) && a.Region != b.Region &&
+			!skaws.ConfiguredEndpoint(a) && !skaws.ConfiguredEndpoint(b)
 	case "oci":
-		return a.VaultID != "" && b.VaultID != "" && !strings.EqualFold(a.VaultID, b.VaultID)
+		va, vb := strings.TrimSpace(a.VaultID), strings.TrimSpace(b.VaultID)
+		return va != "" && vb != "" && !strings.EqualFold(va, vb)
 	case "azure":
 		va, okA := keyVaultName(a)
 		vb, okB := keyVaultName(b)
@@ -131,8 +135,14 @@ func awsRegion(region string) bool {
 	return regionCode.MatchString(region) && !slices.Contains(strings.Split(region, "-"), "fips")
 }
 
-// keyVaultName returns the name of the vault r reads, the first label of
-// its host, case folded.
+// vaultSuffixes are the Key Vault DNS suffixes of the Azure clouds: the
+// public cloud, Azure China and Azure US Government.
+var vaultSuffixes = []string{"vault.azure.net", "vault.azure.cn", "vault.usgovcloudapi.net"}
+
+// keyVaultName returns the name of the vault r reads, case folded: the
+// first label of its host, when the rest of the host is the Key Vault
+// suffix of an Azure cloud. ok is false for any other host, such as a
+// proxy, whose vault the host does not name.
 func keyVaultName(r *config.ResolvedConfig) (string, bool) {
 	raw, err := azure.ResolveVaultURL(r.VaultURL, r.VaultName)
 	if err != nil {
@@ -140,8 +150,8 @@ func keyVaultName(r *config.ResolvedConfig) (string, bool) {
 	}
 	// ResolveVaultURL returns a URL it has parsed.
 	u, _ := url.Parse(raw)
-	name, _, _ := strings.Cut(strings.ToLower(u.Hostname()), ".")
-	return name, name != ""
+	name, suffix, _ := strings.Cut(strings.ToLower(u.Hostname()), ".")
+	return name, name != "" && slices.Contains(vaultSuffixes, suffix)
 }
 
 // storedName returns the name the store keeps the secret of key under,

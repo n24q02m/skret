@@ -51,17 +51,7 @@ type Provider struct {
 
 // New creates an AWS SSM provider from resolved config.
 func New(cfg *config.ResolvedConfig) (provider.SecretProvider, error) {
-	// Prefer a skret-stored credential (skret auth login aws ...) so skret
-	// authenticates on its own; fall back to the standard SDK credential
-	// chain (aws login / env / shared profile / OIDC) when none is stored.
-	creds, storedProfile, _ := resolveStoredCredentials()
-
-	profile := cfg.Profile
-	if profile == "" {
-		profile = storedProfile
-	}
-
-	awsCfg, err := loadAWSConfig(context.Background(), cfg.Region, profile, creds)
+	awsCfg, err := clientConfig(cfg)
 	if err != nil {
 		return nil, err
 	}
@@ -79,6 +69,35 @@ func New(cfg *config.ResolvedConfig) (provider.SecretProvider, error) {
 		})
 	})
 	return &Provider{client: client, path: cfg.Path, kmsKeyID: cfg.KMSKeyID, cache: newVersionCache()}, nil
+}
+
+// clientConfig loads the AWS configuration New builds its client on.
+func clientConfig(cfg *config.ResolvedConfig) (awslib.Config, error) {
+	// Prefer a skret-stored credential (skret auth login aws ...) so skret
+	// authenticates on its own; fall back to the standard SDK credential
+	// chain (aws login / env / shared profile / OIDC) when none is stored.
+	creds, storedProfile, _ := resolveStoredCredentials()
+
+	profile := cfg.Profile
+	if profile == "" {
+		profile = storedProfile
+	}
+
+	return loadAWSConfig(context.Background(), cfg.Region, profile, creds)
+}
+
+// ConfiguredEndpoint reports whether the SSM client New builds for cfg
+// sends its requests to a configured endpoint instead of the endpoint of
+// its region: one set by AWS_ENDPOINT_URL or AWS_ENDPOINT_URL_SSM, or by
+// endpoint_url in the shared configuration profile the client reads or in
+// that profile's services section for SSM. A configuration that cannot be
+// loaded reports true, as where its requests go is then unknown.
+func ConfiguredEndpoint(cfg *config.ResolvedConfig) bool {
+	awsCfg, err := clientConfig(cfg)
+	if err != nil {
+		return true
+	}
+	return ssm.NewFromConfig(awsCfg).Options().BaseEndpoint != nil
 }
 
 // NewWithClient creates a provider with a custom SSM client (for testing).
