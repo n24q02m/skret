@@ -4,6 +4,24 @@ All notable changes to this project will be documented in this file.
 
 <!-- version list -->
 
+## v1.44.0-beta.4 (2026-11-29)
+
+### Bug Fixes
+
+- Cover AWS_IGNORE_CONFIGURED_ENDPOINT_URLS set in the environment in the endpoint tests
+  ([#1040](https://github.com/n24q02m/skret/pull/1040),
+  [`d171f4d`](https://github.com/n24q02m/skret/commit/d171f4dc1d8184232013b103d0e5b9f4af4805ec))
+
+- List Azure Key Vault secrets as keys under the configured path
+  ([#1042](https://github.com/n24q02m/skret/pull/1042),
+  [`e445143`](https://github.com/n24q02m/skret/commit/e44514305e06359678121a47aac7aa3fa2c0dad4))
+
+### Features
+
+- Regenerate demo.gif ([#1041](https://github.com/n24q02m/skret/pull/1041),
+  [`a6b85e6`](https://github.com/n24q02m/skret/commit/a6b85e6457cdafa9bcb100b5f39078221d8a851d))
+
+
 ## v1.44.0-beta.3 (2026-11-29)
 
 ### Bug Fixes
