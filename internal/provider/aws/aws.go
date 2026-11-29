@@ -91,9 +91,10 @@ func clientConfig(cfg *config.ResolvedConfig) (awslib.Config, error) {
 // its region: one set by AWS_ENDPOINT_URL or AWS_ENDPOINT_URL_SSM, or by
 // endpoint_url in the shared configuration profile the client reads or in
 // that profile's services section for SSM. A configuration that cannot be
-// loaded reports true, as where its requests go is then unknown.
+// loaded reports true, as where its requests go is then unknown. Only the
+// profile of cfg counts: no endpoint setting depends on the region.
 func ConfiguredEndpoint(cfg *config.ResolvedConfig) bool {
-	awsCfg, err := clientConfig(cfg)
+	awsCfg, err := clientConfig(&config.ResolvedConfig{Profile: cfg.Profile})
 	if err != nil {
 		return true
 	}

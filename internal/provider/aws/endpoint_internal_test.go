@@ -15,7 +15,8 @@ import (
 // ConfiguredEndpoint reports an endpoint wherever the SSM client New
 // builds would take one from: the shared configuration profile New selects,
 // its services section for SSM, or the endpoint variables. A profile that
-// cannot be loaded reports one too, as its endpoint is unknown.
+// cannot be loaded reports one too, as its endpoint is unknown. The region
+// does not change the answer.
 func TestConfiguredEndpoint(t *testing.T) {
 	const endpoint = "http://127.0.0.1:1"
 	for _, tc := range []struct {
@@ -84,6 +85,10 @@ func TestConfiguredEndpoint(t *testing.T) {
 			stubStoredCredential(t, tc.stored)
 			got := ConfiguredEndpoint(&config.ResolvedConfig{Provider: "aws", Region: "eu-west-1", Profile: tc.profile})
 			assert.Equal(t, tc.want, got)
+			for _, region := range []string{"", "us-gov-west-1"} {
+				assert.Equal(t, tc.want, ConfiguredEndpoint(&config.ResolvedConfig{Provider: "aws", Region: region, Profile: tc.profile}),
+					"region %q", region)
+			}
 		})
 	}
 }
