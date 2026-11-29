@@ -34,23 +34,52 @@ func TestCanonicalKeyKeepsAParameterName(t *testing.T) {
 	}
 }
 
-// SSM reads a name of one level, such as API_TOKEN, as the same parameter
-// with or without a leading "/", and lists it without one, so that is its
-// canonical name.
-func TestCanonicalKeyNamesAOneLevelParameterWithoutTheSlash(t *testing.T) {
+// ssmSpellings are spellings of parameter names as tried against SSM
+// Parameter Store, each with the name SSM lists the parameter it read and
+// wrote for that spelling under, or "" when SSM refused the spelling. A
+// name of one level is one parameter with or without a leading "/", names
+// that differ in case are different parameters, and SSM refused a name
+// with an empty level, one ending in "/" and one of several levels without
+// its leading "/".
+var ssmSpellings = []struct{ key, parameter string }{
+	{"API_TOKEN", "API_TOKEN"},
+	{"/API_TOKEN", "API_TOKEN"},
+	{"/a.b-c_D9", "a.b-c_D9"},
+	{"api_token", "api_token"},
+	{"//API_TOKEN", ""},
+	{"API_TOKEN/", ""},
+	{"///API_TOKEN", ""},
+	{"/API_TOKEN/", ""},
+	{"/myapp/API_TOKEN", "/myapp/API_TOKEN"},
+	{"/myapp/api_token", "/myapp/api_token"},
+	{"myapp/API_TOKEN", ""},
+	{"/myapp//API_TOKEN", ""},
+	{"/myapp/API_TOKEN/", ""},
+	{"//myapp/API_TOKEN", ""},
+	{"/myapp/API_TOKEN//", ""},
+	{"myapp//API_TOKEN", ""},
+}
+
+// Every spelling SSM reads is named as SSM lists its parameter, so the
+// spellings of one parameter share one canonical name and those of two
+// parameters do not, and every spelling SSM refused is refused, whatever
+// the path.
+func TestCanonicalKeyNamesEachSpellingAsSSMListsItsParameter(t *testing.T) {
 	namer := awsNamer(t)
-	for key, want := range map[string]string{
-		"/API_TOKEN": "API_TOKEN",
-		"API_TOKEN":  "API_TOKEN",
-		"/a.b-c_D9":  "a.b-c_D9",
-	} {
-		got, err := namer.CanonicalKey(key)
-		require.NoError(t, err, key)
-		assert.Equal(t, want, got, key)
-	}
-	for _, key := range []string{"/", "//API_TOKEN", "/API_TOKEN:1", "/API_TOKEN/"} {
-		_, err := namer.CanonicalKey(key)
-		require.Error(t, err, "%q", key)
+	for _, sp := range ssmSpellings {
+		got, err := namer.CanonicalKey(sp.key)
+		if sp.parameter == "" {
+			require.Error(t, err, "%q", sp.key)
+			assert.Empty(t, got, "%q", sp.key)
+		} else {
+			require.NoError(t, err, "%q", sp.key)
+			assert.Equal(t, sp.parameter, got, "%q", sp.key)
+		}
+		for _, path := range []string{"", "/", "/myapp"} {
+			stored, err := namer.StoredName(path, sp.key)
+			assert.Equal(t, got, stored, "%s %q", path, sp.key)
+			assert.Equal(t, sp.parameter == "", err != nil, "%s %q", path, sp.key)
+		}
 	}
 }
 
