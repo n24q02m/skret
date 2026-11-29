@@ -50,6 +50,14 @@ func TestConfiguredEndpoint(t *testing.T) {
 		},
 		{name: "AWS_ENDPOINT_URL", vars: map[string]string{"AWS_ENDPOINT_URL": endpoint}, want: true},
 		{name: "AWS_ENDPOINT_URL_SSM", vars: map[string]string{"AWS_ENDPOINT_URL_SSM": endpoint}, want: true},
+		{
+			name: "AWS_ENDPOINT_URL ignored by the environment",
+			vars: map[string]string{"AWS_ENDPOINT_URL": endpoint, "AWS_IGNORE_CONFIGURED_ENDPOINT_URLS": "true"},
+		},
+		{
+			name: "AWS_ENDPOINT_URL_SSM ignored by the environment",
+			vars: map[string]string{"AWS_ENDPOINT_URL_SSM": endpoint, "AWS_IGNORE_CONFIGURED_ENDPOINT_URLS": "true"},
+		},
 		{name: "missing profile", sharedConfig: "[profile plain]\nregion = eu-west-1\n", profile: "absent", want: true},
 		{
 			name:         "stored profile",
