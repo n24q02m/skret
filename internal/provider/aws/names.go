@@ -10,19 +10,24 @@ import (
 var _ provider.KeyNamer = (*Provider)(nil)
 
 // CanonicalKey implements provider.KeyNamer. A parameter name is its own
-// canonical name; any other key is refused, because GetParameter does not
-// read it as the parameter of that name: a ":" suffix selects a version or
-// a label, an ARN names the parameter it holds, and surrounding whitespace
-// is removed.
+// canonical name, except that SSM reads a name of one level with or
+// without a leading "/" as one parameter and lists it without the "/", so
+// "/API_TOKEN" is named API_TOKEN. Any other key is refused, because
+// GetParameter does not read it as the parameter of that name: a ":"
+// suffix selects a version or a label, an ARN names the parameter it
+// holds, and surrounding whitespace is removed.
 func (p *Provider) CanonicalKey(key string) (string, error) {
 	if !parameterName(key) {
 		return "", fmt.Errorf("aws: key %q: not a parameter name: a parameter name holds only letters, digits and the characters _ . - with / between hierarchy levels", key)
+	}
+	if level, rooted := strings.CutPrefix(key, "/"); rooted && !strings.Contains(level, "/") {
+		return level, nil
 	}
 	return key, nil
 }
 
 // StoredName implements provider.KeyNamer: a parameter is stored under its
-// own name, whatever the path.
+// canonical name, whatever the path.
 func (p *Provider) StoredName(_, key string) (string, error) {
 	return p.CanonicalKey(key)
 }

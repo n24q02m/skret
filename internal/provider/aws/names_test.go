@@ -25,12 +25,32 @@ func TestCanonicalKeyKeepsAParameterName(t *testing.T) {
 		"/myapp/prod/API_TOKEN",
 		"/myapp/prod/sub/NESTED_KEY",
 		"/myapp/prod/a.b-c_D9",
+		"/myapp/API_TOKEN",
 		"API_TOKEN",
-		"/API_TOKEN",
 	} {
 		got, err := namer.CanonicalKey(key)
 		require.NoError(t, err, key)
 		assert.Equal(t, key, got, key)
+	}
+}
+
+// SSM reads a name of one level, such as API_TOKEN, as the same parameter
+// with or without a leading "/", and lists it without one, so that is its
+// canonical name.
+func TestCanonicalKeyNamesAOneLevelParameterWithoutTheSlash(t *testing.T) {
+	namer := awsNamer(t)
+	for key, want := range map[string]string{
+		"/API_TOKEN": "API_TOKEN",
+		"API_TOKEN":  "API_TOKEN",
+		"/a.b-c_D9":  "a.b-c_D9",
+	} {
+		got, err := namer.CanonicalKey(key)
+		require.NoError(t, err, key)
+		assert.Equal(t, want, got, key)
+	}
+	for _, key := range []string{"/", "//API_TOKEN", "/API_TOKEN:1", "/API_TOKEN/"} {
+		_, err := namer.CanonicalKey(key)
+		require.Error(t, err, "%q", key)
 	}
 }
 
@@ -70,16 +90,20 @@ func TestCanonicalKeyRefusesWhatSSMReadsAsAnotherName(t *testing.T) {
 	}
 }
 
-// A parameter is stored under its own name, whatever path the provider is
-// configured with, and a key that is no parameter name is refused there as
-// CanonicalKey refuses it.
+// A parameter is stored under its canonical name, whatever path the
+// provider is configured with, and a key that is no parameter name is
+// refused there as CanonicalKey refuses it.
 func TestStoredNameIsTheParameterName(t *testing.T) {
 	namer := awsNamer(t)
 	for _, path := range []string{"", "/", "/myapp", "/myapp/prod", "/other"} {
-		for _, key := range []string{"/myapp/prod/API_TOKEN", "/API_TOKEN", "API_TOKEN"} {
+		for key, want := range map[string]string{
+			"/myapp/prod/API_TOKEN": "/myapp/prod/API_TOKEN",
+			"/API_TOKEN":            "API_TOKEN",
+			"API_TOKEN":             "API_TOKEN",
+		} {
 			got, err := namer.StoredName(path, key)
 			require.NoError(t, err, "%s %s", path, key)
-			assert.Equal(t, key, got, "%s %s", path, key)
+			assert.Equal(t, want, got, "%s %s", path, key)
 		}
 	}
 	for _, key := range []string{"/myapp/prod/API_TOKEN:1", "myapp/prod/API_TOKEN", " /API_TOKEN"} {

@@ -65,9 +65,25 @@ func Resolve(cfg *Config, opts ResolveOpts) (*ResolvedConfig, error) {
 	if err := env.validate(envName); err != nil {
 		return nil, err
 	}
+	return resolveEnv(cfg, opts, envName, env), nil
+}
 
+// ResolveLocation returns what Resolve returns for the environment opts
+// selects, by the same precedence, without the check that the
+// environment's configuration is complete: where an environment keeps its
+// secrets is known even when it cannot be opened.
+func ResolveLocation(cfg *Config, opts ResolveOpts) (*ResolvedConfig, error) {
+	envName, env, err := selectEnv(cfg, opts)
+	if err != nil {
+		return nil, err
+	}
+	return resolveEnv(cfg, opts, envName, env), nil
+}
+
+// resolveEnv applies the precedence chain to env, the environment envName
+// that opts selects.
+func resolveEnv(cfg *Config, opts ResolveOpts, envName string, env Environment) *ResolvedConfig {
 	flagPath, pathMangled := ResolvePath(opts.Path)
-
 	return &ResolvedConfig{
 		EnvName:       envName,
 		Provider:      resolveProvider(opts, env),
@@ -88,20 +104,7 @@ func Resolve(cfg *Config, opts ResolveOpts) (*ResolvedConfig, error) {
 		Required:      cfg.Required,
 		Exclude:       cfg.Exclude,
 		Notify:        cfg.Notify,
-	}, nil
-}
-
-// ResolveLocation returns the provider and the path Resolve gives the
-// environment opts selects, by the same precedence, without the check that
-// the environment's configuration is complete: where an environment keeps
-// its secrets is known even when it cannot be opened.
-func ResolveLocation(cfg *Config, opts ResolveOpts) (providerName, path string, err error) {
-	_, env, err := selectEnv(cfg, opts)
-	if err != nil {
-		return "", "", err
 	}
-	flagPath, _ := ResolvePath(opts.Path)
-	return resolveProvider(opts, env), resolvePath(flagPath, env), nil
 }
 
 // selectEnv returns the environment opts selects: the --env flag, else

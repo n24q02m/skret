@@ -50,7 +50,8 @@ var errNotModeled = errors.New("not modeled by the fake")
 
 // ssmService is an in-memory SSM Parameter Store that reads a parameter
 // name the way GetParameter does. reached records the stored name of every
-// parameter an operation addressed.
+// parameter an operation addressed. params holds a name of one level
+// without a leading "/", the name SSM lists it under.
 type ssmService struct {
 	mu      sync.Mutex
 	params  map[string][]string         // name -> values; version i+1 at index i
@@ -82,6 +83,16 @@ func ssmStorable(name string) bool {
 	return true
 }
 
+// ssmStoredName is the name SSM keeps a storable parameter name under: a
+// name of one level is read with or without a leading "/" as one
+// parameter, listed without it.
+func ssmStoredName(name string) string {
+	if level, ok := strings.CutPrefix(name, "/"); ok && !strings.Contains(level, "/") {
+		return level
+	}
+	return name
+}
+
 // resolve reads a GetParameter name and returns the stored name it
 // addresses and the version it selects.
 func (f *ssmService) resolve(raw string) (string, int64, error) {
@@ -100,6 +111,7 @@ func (f *ssmService) resolve(raw string) (string, int64, error) {
 	if !ssmStorable(name) {
 		return "", 0, ssmValidation(raw)
 	}
+	name = ssmStoredName(name)
 	values, ok := f.params[name]
 	if !ok {
 		return "", 0, ssmNotFound()
@@ -140,10 +152,10 @@ func (f *ssmService) GetParametersByPath(_ context.Context, in *ssm.GetParameter
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.asked++
-	prefix := strings.TrimRight(awslib.ToString(in.Path), "/") + "/"
+	root := strings.TrimRight(awslib.ToString(in.Path), "/")
 	out := &ssm.GetParametersByPathOutput{}
 	for _, name := range slices.Sorted(maps.Keys(f.params)) {
-		if !strings.HasPrefix(name, prefix) {
+		if root != "" && !strings.HasPrefix(name, root+"/") {
 			continue
 		}
 		values := f.params[name]
@@ -164,6 +176,7 @@ func (f *ssmService) PutParameter(_ context.Context, in *ssm.PutParameterInput, 
 	if !ssmStorable(name) {
 		return nil, ssmValidation(name)
 	}
+	name = ssmStoredName(name)
 	f.reached = append(f.reached, name)
 	f.params[name] = append(f.params[name], awslib.ToString(in.Value))
 	return &ssm.PutParameterOutput{Version: int64(len(f.params[name]))}, nil
@@ -177,6 +190,7 @@ func (f *ssmService) DeleteParameter(_ context.Context, in *ssm.DeleteParameterI
 	if !ssmStorable(name) {
 		return nil, ssmValidation(name)
 	}
+	name = ssmStoredName(name)
 	if _, ok := f.params[name]; !ok {
 		return nil, ssmNotFound()
 	}
@@ -258,8 +272,15 @@ const ssmARN = "arn:aws:ssm:placeholder-region-1:000000000000:parameter"
 // resolved environment, the provider open returns, as a skret client does.
 func providerServer(t *testing.T, cfgYAML string, open func(*config.ResolvedConfig) provider.SecretProvider) *Server {
 	t.Helper()
+	return providerServerWith(t, Options{}, cfgYAML, open)
+}
+
+// providerServerWith is providerServer with the --provider and --path
+// overrides of opts.
+func providerServerWith(t *testing.T, opts Options, cfgYAML string, open func(*config.ResolvedConfig) provider.SecretProvider) *Server {
+	t.Helper()
 	dir := writeFixture(t, cfgYAML, nil)
-	s, err := New(Options{WorkDir: dir, Version: "test-1", AuditWriter: io.Discard})
+	s, err := New(Options{WorkDir: dir, Version: "test-1", AuditWriter: io.Discard, Provider: opts.Provider, Path: opts.Path})
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = s.Close() })
 	s.openStore = func(o skret.Options) (secretStore, error) {
@@ -437,6 +458,45 @@ func TestPatternSSMCannotHoldRefusesItsEnvironment(t *testing.T) {
 	assert.Equal(t, []string{"API_TOKEN", "OTHER_SECRET"}, listNames(t, s, `{}`))
 }
 
+// On an environment whose path is "/", a parameter of one level is named
+// without a leading "/", the name SSM lists it under and reads for both
+// spellings. A pattern written with the "/" would match neither, so the
+// environment is refused with the pattern to write, and the patterns
+// written as SSM names are served.
+func TestOneLevelSSMPatternWithASlashRefusesItsEnvironment(t *testing.T) {
+	lf := string(rune(10))
+	for _, tc := range []struct{ policy, entry, hint string }{
+		{`  denied_keys: ["/ADMIN_SECRET"]`, `mcp.denied_keys entry "/ADMIN_SECRET"`, `write it as "ADMIN_SECRET"`},
+		{`  allowed_keys: ["/*_TOKEN"]`, `mcp.allowed_keys entry "/*_TOKEN"`, `write it as "*_TOKEN"`},
+	} {
+		t.Run(tc.entry, func(t *testing.T) {
+			svc := &ssmService{params: map[string][]string{"ADMIN_SECRET": {"ssm-admin-v1"}, "API_TOKEN": {"ssm-token-v1"}}}
+			s := ssmServer(t, ssmRootConfig+tc.policy+lf, svc)
+			for _, c := range [][2]string{{"skret_get", `{"key":"API_TOKEN"}`}, {"skret_list", `{}`}} {
+				text, isErr := toolText(t, toolCall(t, s, 2, c[0], c[1]))
+				require.True(t, isErr, "%s: %s", c[0], text)
+				assert.Contains(t, text, tc.entry, c[0])
+				assert.Contains(t, text, `environment "all"`, c[0])
+				assert.Contains(t, text, tc.hint, c[0])
+			}
+			assert.Zero(t, svc.requests(), "nothing of the refused environment is read")
+		})
+	}
+
+	svc := &ssmService{params: map[string][]string{
+		"ADMIN_SECRET":          {"ssm-admin-v1"},
+		"API_TOKEN":             {"ssm-token-v1"},
+		"/myapp/prod/API_TOKEN": {"ssm-prod-token-v1"},
+	}}
+	s := ssmServer(t, ssmRootConfig+`  denied_keys: ["ADMIN_*"]`+lf+`  allowed_keys: ["*_TOKEN", "*_SECRET", "/myapp/prod/*"]`+lf, svc)
+	assert.Equal(t, []string{"/myapp/prod/API_TOKEN", "API_TOKEN"}, listNames(t, s, `{}`))
+	for _, key := range []string{"API_TOKEN", "/API_TOKEN"} {
+		text, isErr := toolText(t, toolCall(t, s, 3, "skret_get", mustJSON(map[string]any{"key": key})))
+		require.False(t, isErr, "%s: %s", key, text)
+		assert.Equal(t, "ssm-token-v1", text, key)
+	}
+}
+
 // Azure Key Vault, OCI Vault and GCP Secret Manager fakes -----------------
 
 // ociVault is an in-memory OCI Vault holding secrets by name, case
@@ -609,6 +669,18 @@ func TestNoSpellingOfADeniedKeyReadsItsSecret(t *testing.T) {
 			return fixture{
 				cfg: ssmRootConfig, denied: "/myapp/prod/ADMIN_SECRET", key: "/myapp/prod/ADMIN_SECRET", full: "/myapp/prod/ADMIN_SECRET",
 				identity: "/myapp/prod/ADMIN_SECRET", control: "/myapp/prod/API_TOKEN",
+				open:    func(r *config.ResolvedConfig) provider.SecretProvider { return skaws.NewWithClient(svc, r.Path) },
+				reached: svc.reachedNames,
+			}
+		},
+		"aws root path one level": func() fixture {
+			svc := &ssmService{
+				params: map[string][]string{"ADMIN_SECRET": {deniedValue, deniedValue}, "API_TOKEN": {controlValue}},
+				labels: map[string]map[string]int64{"ADMIN_SECRET": {"some-label": 1}},
+			}
+			return fixture{
+				cfg: ssmRootConfig, denied: "ADMIN_SECRET", key: "ADMIN_SECRET", full: "/ADMIN_SECRET",
+				identity: "ADMIN_SECRET", control: "/API_TOKEN",
 				open:    func(r *config.ResolvedConfig) provider.SecretProvider { return skaws.NewWithClient(svc, r.Path) },
 				reached: svc.reachedNames,
 			}

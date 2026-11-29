@@ -213,14 +213,14 @@ func nestedStores() map[string]nestedStore {
 			fields: "    region: placeholder-region-1\n", paths: rooted, denied: "ADMIN_*",
 			refused:    []string{"/app/env/ADMIN_SECRET", "/app/env/API_TOKEN"},
 			innerNames: []string{"/app/env/ADMIN_SECRET", "/app/env/API_TOKEN"},
-			served:     map[string]string{"/app/envoy/NOTE": rootAlikeValue, "/TOP_TOKEN": rootTopValue},
-			list:       []string{"/TOP_TOKEN", "/app/envoy/NOTE"},
+			served:     map[string]string{"/app/envoy/NOTE": rootAlikeValue, "TOP_TOKEN": rootTopValue, "/TOP_TOKEN": rootTopValue},
+			list:       []string{"/app/envoy/NOTE", "TOP_TOKEN"},
 			open: func(t *testing.T, cfg string) (*Server, func() []string) {
 				svc := &ssmService{params: map[string][]string{
 					"/app/env/ADMIN_SECRET": {innerAdminValue},
 					"/app/env/API_TOKEN":    {innerTokenValue},
 					"/app/envoy/NOTE":       {rootAlikeValue},
-					"/TOP_TOKEN":            {rootTopValue},
+					"TOP_TOKEN":             {rootTopValue},
 				}}
 				return ssmServer(t, cfg, svc), svc.reachedNames
 			},
