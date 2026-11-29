@@ -321,3 +321,24 @@ func buildSkret(t *testing.T) string {
 	}
 	return bin
 }
+
+// buildProgram builds the single-file Go program source into dir as name
+// (".exe" added on Windows) with a plain `go build`, so the program behaves
+// the same whatever flags (-cover, -race) build the tests, and returns its
+// path.
+func buildProgram(t *testing.T, dir, name, source string) string {
+	t.Helper()
+	src := filepath.Join(dir, "main.go")
+	if err := os.WriteFile(src, []byte(source), 0o600); err != nil {
+		t.Fatalf("write %s source: %v", name, err)
+	}
+	if runtime.GOOS == "windows" {
+		name += ".exe"
+	}
+	bin := filepath.Join(dir, name)
+	out, err := exec.CommandContext(context.Background(), "go", "build", "-o", bin, src).CombinedOutput()
+	if err != nil {
+		t.Fatalf("build %s: %v: %s", name, err, out)
+	}
+	return bin
+}
