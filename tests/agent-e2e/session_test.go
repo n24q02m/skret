@@ -214,10 +214,8 @@ func TestAgentE2E_ContractSession(t *testing.T) {
 	}
 
 	// run --: the child sees the resolved secret as a real environment
-	// variable. The child is this test binary re-executed in child mode (see
-	// TestMain) so the assertion has no shell dependency on any platform.
-	child, err := os.Executable()
-	require.NoError(t, err)
+	// variable. The child is the probe program of childSource.
+	child := buildProgram(t, t.TempDir(), "agent-e2e-child", childSource)
 	s.extraEnv = []string{"AGENT_E2E_CHILD_MODE=print-env", "AGENT_E2E_CHILD_ENV=ALPHA_KEY"}
 	inv = s.run("run-inject", "run", "--", child)
 	s.expectExit(inv, 0)

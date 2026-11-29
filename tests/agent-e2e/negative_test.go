@@ -8,11 +8,6 @@ package agente2e_test
 // intentional breakage, not from a workload bug.
 
 import (
-	"context"
-	"os"
-	"os/exec"
-	"path/filepath"
-	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -115,16 +110,7 @@ func runWorkload(s *session) {
 
 func buildFake(t *testing.T, dir string) string {
 	t.Helper()
-	src := filepath.Join(dir, "main.go")
-	require.NoError(t, os.WriteFile(src, []byte(fakeSource), 0o600))
-	name := "fake-skret"
-	if runtime.GOOS == "windows" {
-		name = "fake-skret.exe"
-	}
-	bin := filepath.Join(dir, name)
-	out, err := exec.CommandContext(context.Background(), "go", "build", "-o", bin, src).CombinedOutput()
-	require.NoError(t, err, "build fake skret: %s", out)
-	return bin
+	return buildProgram(t, dir, "fake-skret", fakeSource)
 }
 
 func violationsText(vs []violation) string {
