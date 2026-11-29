@@ -495,3 +495,82 @@ func TestAnchorToDirAnchorsMCPAuditLog(t *testing.T) {
 	cfg.MCP = nil
 	assert.NotPanics(t, func() { config.AnchorToDir(cfg, dir) }, "a config without an mcp block anchors nothing")
 }
+
+// --- ResolveLocation: where an environment keeps its secrets, even when its
+// configuration is incomplete ---
+
+func TestResolveLocation_IncompleteEnvironmentKeepsItsPath(t *testing.T) {
+	cfg := &config.Config{
+		Version:    "1",
+		DefaultEnv: "prod",
+		Environments: map[string]config.Environment{
+			"prod": {Provider: "local", Path: "/myapp/prod", File: "./.secrets.yaml"},
+			"eu":   {Provider: "local", Path: "myapp/prod/eu/"}, // deliberately incomplete: no File
+		},
+	}
+
+	_, err := config.Resolve(cfg, config.ResolveOpts{Env: "eu"})
+	require.ErrorContains(t, err, "file")
+
+	providerName, path, err := config.ResolveLocation(cfg, config.ResolveOpts{Env: "eu"})
+	require.NoError(t, err)
+	assert.Equal(t, "local", providerName)
+	assert.Equal(t, "/myapp/prod/eu/", path)
+}
+
+// ResolveLocation gives the provider and path Resolve gives, by the same
+// precedence: flags, then SKRET_* variables, then the environment.
+func TestResolveLocation_FollowsResolvePrecedence(t *testing.T) {
+	envs := map[string]config.Environment{
+		"prod":    {Provider: "aws", Path: "/app/prod", File: "./.secrets.yaml"},
+		"staging": {Provider: "aws", Path: "/app/staging", File: "./.secrets.yaml"},
+	}
+	cfg := &config.Config{Version: "1", DefaultEnv: "prod", Environments: envs}
+	cases := map[string]struct {
+		opts               config.ResolveOpts
+		vars               map[string]string
+		wantProv, wantPath string
+	}{
+		"default env":       {wantProv: "aws", wantPath: "/app/prod"},
+		"env var selection": {vars: map[string]string{"SKRET_ENV": "staging"}, wantProv: "aws", wantPath: "/app/staging"},
+		"env var overrides": {
+			opts: config.ResolveOpts{Env: "staging"}, vars: map[string]string{"SKRET_PROVIDER": "local", "SKRET_PATH": "env-override"},
+			wantProv: "local", wantPath: "/env-override",
+		},
+		"flag overrides": {
+			opts: config.ResolveOpts{Env: "staging", Provider: "local", Path: "/flag/path"}, vars: map[string]string{"SKRET_PROVIDER": "aws", "SKRET_PATH": "/env-override"},
+			wantProv: "local", wantPath: "/flag/path",
+		},
+		"mangled flag path": {opts: config.ResolveOpts{Path: "C:/Users/x/scoop/apps/git/2.54.0/myapp/dev"}, wantProv: "aws", wantPath: "/myapp/dev"},
+	}
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			for k, v := range tc.vars {
+				t.Setenv(k, v)
+			}
+			providerName, path, err := config.ResolveLocation(cfg, tc.opts)
+			require.NoError(t, err)
+			assert.Equal(t, tc.wantProv, providerName)
+			assert.Equal(t, tc.wantPath, path)
+
+			resolved, err := config.Resolve(cfg, tc.opts)
+			require.NoError(t, err)
+			assert.Equal(t, resolved.Provider, providerName)
+			assert.Equal(t, resolved.Path, path)
+		})
+	}
+}
+
+func TestResolveLocation_UnknownOrMissingEnvironment(t *testing.T) {
+	cfg := &config.Config{
+		Version: "1",
+		Environments: map[string]config.Environment{
+			"prod":    {Provider: "aws", Path: "/app/prod"},
+			"staging": {Provider: "aws", Path: "/app/staging"},
+		},
+	}
+	_, _, err := config.ResolveLocation(cfg, config.ResolveOpts{Env: "nonexistent"})
+	assert.ErrorContains(t, err, "nonexistent")
+	_, _, err = config.ResolveLocation(cfg, config.ResolveOpts{})
+	assert.ErrorContains(t, err, "no environment specified")
+}

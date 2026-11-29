@@ -291,12 +291,15 @@ func (s *Server) toolList(st *callState) (string, error) {
 	if err != nil {
 		return "", err
 	}
+	inner, err := s.innerEnvs(env, root, c)
+	if err != nil {
+		return "", err
+	}
 	secrets, err := c.List(context.Background())
 	if err != nil {
 		return "", err
 	}
 	namer := keyNamerOf(c)
-	inner := s.innerEnvs(env, root, c)
 	names := make([]string, 0, len(secrets))
 	seen := make(map[string]bool, len(secrets))
 	for _, sec := range secrets {
@@ -305,7 +308,8 @@ func (s *Server) toolList(st *callState) (string, error) {
 		if err != nil || !ok || seen[leaf] || s.keyDecision(leaf) != "" {
 			continue
 		}
-		if _, nested := innerEnvOf(inner, leaf); nested {
+		stored, err := storedName(namer, root, sec.Key)
+		if _, nested := innerEnvOf(inner, stored); err != nil || nested {
 			continue
 		}
 		seen[leaf] = true

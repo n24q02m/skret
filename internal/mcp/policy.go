@@ -327,8 +327,10 @@ func (s *Server) authorize(st *callState) (string, error) {
 // authorizeKey authorizes a call on one key and returns the client of the
 // call's environment with the resolved key: it resolves the environment,
 // resolves the key against the environment path, names it as the
-// environment's provider does (see canonicalLeaf) and applies the key
-// policy to that name, recording the key on st for the audit trail. It is
+// environment's provider does (see canonicalLeaf), refuses it when the
+// store keeps it under the path of an inner environment (see innerEnvs)
+// and applies the key policy to that name, recording the key on st for
+// the audit trail. It is
 // the one place a key argument is resolved. Opening the client reads no
 // secret, so a refused key that exists and one that does not answer alike.
 func (s *Server) authorizeKey(st *callState, raw string) (secretStore, keyRef, error) {
@@ -346,7 +348,8 @@ func (s *Server) authorizeKey(st *callState, raw string) (secretStore, keyRef, e
 	if err != nil {
 		return nil, keyRef{}, err
 	}
-	leaf, ok, err := canonicalLeaf(keyNamerOf(c), root, ref.full)
+	namer := keyNamerOf(c)
+	leaf, ok, err := canonicalLeaf(namer, root, ref.full)
 	if err != nil {
 		return nil, keyRef{}, invalidKeyErr(st.env, raw, err)
 	}
@@ -355,7 +358,15 @@ func (s *Server) authorizeKey(st *callState, raw string) (secretStore, keyRef, e
 	}
 	ref.leaf = leaf
 	st.keys = []string{leaf}
-	if e, nested := innerEnvOf(s.innerEnvs(st.env, root, c), leaf); nested {
+	inner, err := s.innerEnvs(st.env, root, c)
+	if err != nil {
+		return nil, keyRef{}, err
+	}
+	stored, err := storedName(namer, root, ref.full)
+	if err != nil {
+		return nil, keyRef{}, invalidKeyErr(st.env, raw, err)
+	}
+	if e, nested := innerEnvOf(inner, stored); nested {
 		return nil, keyRef{}, innerKeyErr(st.env, raw, e)
 	}
 	if err := s.checkKey(leaf); err != nil {

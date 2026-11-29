@@ -144,6 +144,12 @@ func (p *Provider) CanonicalKey(key string) (string, error) {
 	return secretID("name", key)
 }
 
+// StoredName implements provider.KeyNamer: a secret is stored under the
+// secret id of its key; a gcp environment has no path.
+func (p *Provider) StoredName(_, key string) (string, error) {
+	return secretID("name", key)
+}
+
 func (p *Provider) Get(ctx context.Context, key string) (*provider.Secret, error) {
 	if p == nil || p.client == nil || key == "" {
 		return nil, provider.ErrNotFound

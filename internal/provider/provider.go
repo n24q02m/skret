@@ -88,8 +88,17 @@ type VersionedReader interface {
 // they scope hierarchical keys. A key the provider cannot store, or would
 // read as the name of another secret, is an error. CanonicalKey does no I/O
 // and is safe for concurrent use.
+//
+// StoredName maps a key, as CanonicalKey takes it, to the name the store
+// keeps its secret under when the provider is configured with path, which
+// stands in for the provider's own path. Keys of environments on one store,
+// whatever path each is configured with, reach the same secret exactly
+// when their stored names are equal; the name is case folded where the
+// store compares names that way. A key the provider cannot store is an
+// error. StoredName does no I/O and is safe for concurrent use.
 type KeyNamer interface {
 	CanonicalKey(key string) (string, error)
+	StoredName(path, key string) (string, error)
 }
 
 // SecretProvider is the core abstraction for all secret backends.

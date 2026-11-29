@@ -21,9 +21,17 @@ func (p *Provider) CanonicalKey(key string) (string, error) {
 	return key, nil
 }
 
+// StoredName implements provider.KeyNamer: a parameter is stored under its
+// own name, whatever the path.
+func (p *Provider) StoredName(_, key string) (string, error) {
+	return p.CanonicalKey(key)
+}
+
 // parameterName reports whether key is a name SSM stores a parameter
 // under: letters, digits, "_", "." and "-", in hierarchy levels separated
-// by "/" after a leading "/", none of them empty, "." or "..".
+// by "/" after a leading "/", none of them empty, "." or "..". The length
+// and depth limits of a name are left to SSM, which refuses a name past
+// them rather than reading another parameter.
 func parameterName(key string) bool {
 	levels := key
 	if strings.Contains(key, "/") {

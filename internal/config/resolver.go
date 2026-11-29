@@ -54,19 +54,9 @@ type ResolvedConfig struct {
 
 // Resolve applies the precedence chain: CLI flags > env vars > config file > defaults.
 func Resolve(cfg *Config, opts ResolveOpts) (*ResolvedConfig, error) {
-	envName := firstNonEmpty(opts.Env, os.Getenv("SKRET_ENV"), cfg.DefaultEnv)
-	if envName == "" && len(cfg.Environments) == 1 {
-		for name := range cfg.Environments {
-			envName = name
-		}
-	}
-	if envName == "" {
-		return nil, fmt.Errorf("resolve: no environment specified (use --env or set default_env)")
-	}
-
-	env, ok := cfg.Environments[envName]
-	if !ok {
-		return nil, fmt.Errorf("resolve: environment %q not found in config (available: %v)", envName, envNames(cfg.Environments))
+	envName, env, err := selectEnv(cfg, opts)
+	if err != nil {
+		return nil, err
 	}
 	// Per-provider requirement check, scoped to ONLY the selected env (see
 	// schema.go's Validate() doc comment -- this used to run for every
@@ -80,8 +70,8 @@ func Resolve(cfg *Config, opts ResolveOpts) (*ResolvedConfig, error) {
 
 	return &ResolvedConfig{
 		EnvName:       envName,
-		Provider:      firstNonEmpty(opts.Provider, os.Getenv("SKRET_PROVIDER"), env.Provider),
-		Path:          NormalizeSSMPath(firstNonEmpty(flagPath, os.Getenv("SKRET_PATH"), env.Path)),
+		Provider:      resolveProvider(opts, env),
+		Path:          resolvePath(flagPath, env),
 		PathMangled:   pathMangled,
 		Region:        firstNonEmpty(opts.Region, os.Getenv("SKRET_REGION"), os.Getenv("AWS_REGION"), env.Region),
 		Profile:       firstNonEmpty(opts.Profile, os.Getenv("SKRET_PROFILE"), os.Getenv("AWS_PROFILE"), env.Profile),
@@ -99,6 +89,50 @@ func Resolve(cfg *Config, opts ResolveOpts) (*ResolvedConfig, error) {
 		Exclude:       cfg.Exclude,
 		Notify:        cfg.Notify,
 	}, nil
+}
+
+// ResolveLocation returns the provider and the path Resolve gives the
+// environment opts selects, by the same precedence, without the check that
+// the environment's configuration is complete: where an environment keeps
+// its secrets is known even when it cannot be opened.
+func ResolveLocation(cfg *Config, opts ResolveOpts) (providerName, path string, err error) {
+	_, env, err := selectEnv(cfg, opts)
+	if err != nil {
+		return "", "", err
+	}
+	flagPath, _ := ResolvePath(opts.Path)
+	return resolveProvider(opts, env), resolvePath(flagPath, env), nil
+}
+
+// selectEnv returns the environment opts selects: the --env flag, else
+// SKRET_ENV, else default_env, else the only environment declared.
+func selectEnv(cfg *Config, opts ResolveOpts) (string, Environment, error) {
+	envName := firstNonEmpty(opts.Env, os.Getenv("SKRET_ENV"), cfg.DefaultEnv)
+	if envName == "" && len(cfg.Environments) == 1 {
+		for name := range cfg.Environments {
+			envName = name
+		}
+	}
+	if envName == "" {
+		return "", Environment{}, fmt.Errorf("resolve: no environment specified (use --env or set default_env)")
+	}
+	env, ok := cfg.Environments[envName]
+	if !ok {
+		return "", Environment{}, fmt.Errorf("resolve: environment %q not found in config (available: %v)", envName, envNames(cfg.Environments))
+	}
+	return envName, env, nil
+}
+
+// resolveProvider is the provider of env: the --provider flag, else
+// SKRET_PROVIDER, else the environment's provider.
+func resolveProvider(opts ResolveOpts, env Environment) string {
+	return firstNonEmpty(opts.Provider, os.Getenv("SKRET_PROVIDER"), env.Provider)
+}
+
+// resolvePath is the path of env, normalized: flagPath (the --path flag as
+// ResolvePath recovered it), else SKRET_PATH, else the environment's path.
+func resolvePath(flagPath string, env Environment) string {
+	return NormalizeSSMPath(firstNonEmpty(flagPath, os.Getenv("SKRET_PATH"), env.Path))
 }
 
 // AnchorToDir rewrites every environment's relative `file` and `audit_log`

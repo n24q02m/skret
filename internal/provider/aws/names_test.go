@@ -69,3 +69,21 @@ func TestCanonicalKeyRefusesWhatSSMReadsAsAnotherName(t *testing.T) {
 		assert.True(t, strings.HasPrefix(err.Error(), "aws: "), "%q", key)
 	}
 }
+
+// A parameter is stored under its own name, whatever path the provider is
+// configured with, and a key that is no parameter name is refused there as
+// CanonicalKey refuses it.
+func TestStoredNameIsTheParameterName(t *testing.T) {
+	namer := awsNamer(t)
+	for _, path := range []string{"", "/", "/myapp", "/myapp/prod", "/other"} {
+		for _, key := range []string{"/myapp/prod/API_TOKEN", "/API_TOKEN", "API_TOKEN"} {
+			got, err := namer.StoredName(path, key)
+			require.NoError(t, err, "%s %s", path, key)
+			assert.Equal(t, key, got, "%s %s", path, key)
+		}
+	}
+	for _, key := range []string{"/myapp/prod/API_TOKEN:1", "myapp/prod/API_TOKEN", " /API_TOKEN"} {
+		_, err := namer.StoredName("/myapp/prod", key)
+		require.Error(t, err, "%q", key)
+	}
+}

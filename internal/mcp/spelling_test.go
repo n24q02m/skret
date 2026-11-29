@@ -476,7 +476,13 @@ func (v *ociVault) UpdateSecret(context.Context, vault.UpdateSecretRequest) (vau
 }
 
 func (v *ociVault) ListSecrets(context.Context, vault.ListSecretsRequest) (vault.ListSecretsResponse, error) {
-	return vault.ListSecretsResponse{}, errNotModeled
+	v.mu.Lock()
+	defer v.mu.Unlock()
+	var items []vault.SecretSummary
+	for _, name := range slices.Sorted(maps.Keys(v.secrets)) {
+		items = append(items, vault.SecretSummary{SecretName: common.String(name)})
+	}
+	return vault.ListSecretsResponse{Items: items}, nil
 }
 
 func (v *ociVault) ListSecretVersions(context.Context, vault.ListSecretVersionsRequest) (vault.ListSecretVersionsResponse, error) {
