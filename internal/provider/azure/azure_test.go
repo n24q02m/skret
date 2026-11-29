@@ -369,8 +369,8 @@ func TestList_FiltersByPrefixAndSkipsManaged(t *testing.T) {
 	got, err = newProvider(v).List(context.Background(), "/app-prod/")
 	require.NoError(t, err)
 	require.Len(t, got, 2)
-	assert.Equal(t, "app-prod-A", got[0].Key)
-	assert.Equal(t, "app-prod-B", got[1].Key)
+	assert.Equal(t, "/app-prod/A", got[0].Key, "a listed key is named under the path")
+	assert.Equal(t, "/app-prod/B", got[1].Key)
 }
 
 func TestList_Error(t *testing.T) {
@@ -389,9 +389,9 @@ func TestListNames(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, []string{"A-KEY", "B-KEY"}, names)
 
-	names, err = p.ListNames(context.Background(), "B-")
+	names, err = p.ListNames(context.Background(), "/B")
 	require.NoError(t, err)
-	assert.Equal(t, []string{"B-KEY"}, names)
+	assert.Equal(t, []string{"/B/KEY"}, names)
 
 	assert.Zero(t, v.getCalls, "ListNames must never read secret values")
 }

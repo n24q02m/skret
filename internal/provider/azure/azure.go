@@ -60,13 +60,9 @@ const mutationReadbackTimeout = 5 * time.Second
 // Provider wraps an Azure Key Vault secrets client.
 type Provider struct {
 	client SecretsClient
-	// prefix is the optional name-prefix filter applied by List, ListNames,
-	// and Fingerprint (config `path`, slash-trimmed). Key Vault names are
-	// flat, so this is a literal string prefix on sanitized names, not a
-	// hierarchy.
-	prefix string
-	// root is the configured path without a trailing "/", the path
-	// CanonicalKey names keys relative to.
+	// root is the configured path without a trailing "/": the path List,
+	// ListNames and Fingerprint scope to when called without one (see
+	// listScope), and the path CanonicalKey names keys relative to.
 	root string
 }
 
@@ -85,12 +81,13 @@ func New(cfg *config.ResolvedConfig) (provider.SecretProvider, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &Provider{client: client, prefix: prefixFilter(cfg.Path), root: strings.TrimRight(cfg.Path, "/")}, nil
+	return &Provider{client: client, root: strings.TrimRight(cfg.Path, "/")}, nil
 }
 
-// NewWithClient creates a provider with a custom secrets client (testing).
-func NewWithClient(client SecretsClient, prefix string) provider.SecretProvider {
-	return &Provider{client: client, prefix: prefixFilter(prefix), root: strings.TrimRight(prefix, "/")}
+// NewWithClient creates a provider with a custom secrets client (testing);
+// path plays the role of the config `path`.
+func NewWithClient(client SecretsClient, path string) provider.SecretProvider {
+	return &Provider{client: client, root: strings.TrimRight(path, "/")}
 }
 
 func (p *Provider) Name() string { return "azure" }
@@ -105,13 +102,6 @@ func (p *Provider) Capabilities() provider.Capabilities {
 		AuditLog:   true,
 		MaxValueKB: 25,
 	}
-}
-
-// prefixFilter normalizes a path-prefix config into a literal name prefix.
-// Key Vault names never contain slashes (sanitization replaces them), so
-// both "/myapp/prod" and "myapp-prod" mean "names starting with myapp-prod".
-func prefixFilter(path string) string {
-	return strings.Trim(path, "/")
 }
 
 func (p *Provider) Get(ctx context.Context, key string) (*provider.Secret, error) {
@@ -192,17 +182,19 @@ func (p *Provider) GetBatch(ctx context.Context, keys []string) ([]*provider.Sec
 	return secrets, nil
 }
 
+// List returns the secrets under pathPrefix (the configured path when
+// empty), each keyed by its name under the path (see listScope).
 func (p *Provider) List(ctx context.Context, pathPrefix string) ([]*provider.Secret, error) {
-	filter := p.filterFor(pathPrefix)
+	scope := p.scopeFor(pathPrefix)
 	secrets := make([]*provider.Secret, 0)
 	pager := p.client.NewListSecretPropertiesPager(nil)
 	for pager.More() {
 		page, err := pager.NextPage(ctx)
 		if err != nil {
-			return nil, mapError("list", filter, err)
+			return nil, mapError("list", scope.root, err)
 		}
 		for _, prop := range page.Value {
-			name, versionID, ok := listableName(prop, filter)
+			name, key, versionID, ok := scope.listed(prop)
 			if !ok {
 				continue
 			}
@@ -210,45 +202,47 @@ func (p *Provider) List(ctx context.Context, pathPrefix string) ([]*provider.Sec
 			if err != nil {
 				return nil, mapError("list", name, err)
 			}
-			secrets = append(secrets, secretFromResponse(name, resp.Secret))
+			secrets = append(secrets, secretFromResponse(key, resp.Secret))
 		}
 	}
 	return secrets, nil
 }
 
+// ListNames returns the keys List would, without reading any value.
 func (p *Provider) ListNames(ctx context.Context, pathPrefix string) ([]string, error) {
-	filter := p.filterFor(pathPrefix)
+	scope := p.scopeFor(pathPrefix)
 	names := make([]string, 0)
 	pager := p.client.NewListSecretPropertiesPager(nil)
 	for pager.More() {
 		page, err := pager.NextPage(ctx)
 		if err != nil {
-			return nil, mapError("list", filter, err)
+			return nil, mapError("list", scope.root, err)
 		}
 		for _, prop := range page.Value {
-			name, _, ok := listableName(prop, filter)
+			_, key, _, ok := scope.listed(prop)
 			if !ok {
 				continue
 			}
-			names = append(names, name)
+			names = append(names, key)
 		}
 	}
 	return names, nil
 }
 
-// Fingerprint hashes "name@version" lines (metadata only, no value reads),
-// mirroring the AWS provider's watch-detection contract.
+// Fingerprint hashes "name@version" lines (metadata only, no value reads)
+// of the secrets List would return, mirroring the AWS provider's
+// watch-detection contract.
 func (p *Provider) Fingerprint(ctx context.Context, pathPrefix string) (string, error) {
-	filter := p.filterFor(pathPrefix)
+	scope := p.scopeFor(pathPrefix)
 	var lines []string
 	pager := p.client.NewListSecretPropertiesPager(nil)
 	for pager.More() {
 		page, err := pager.NextPage(ctx)
 		if err != nil {
-			return "", mapError("fingerprint", filter, err)
+			return "", mapError("fingerprint", scope.root, err)
 		}
 		for _, prop := range page.Value {
-			name, versionID, ok := listableName(prop, filter)
+			name, _, versionID, ok := scope.listed(prop)
 			if !ok {
 				continue
 			}
@@ -258,29 +252,66 @@ func (p *Provider) Fingerprint(ctx context.Context, pathPrefix string) (string, 
 	return hashLines(lines), nil
 }
 
-// listableName extracts the name/version pair of a listed secret when it
-// passes the prefix filter and is not a managed (certificate-backed)
-// secret skret must not surface as config.
-func listableName(prop *azsecrets.SecretProperties, filter string) (name, versionID string, ok bool) {
+// listScope is the part of the vault a list under a path covers. Key Vault
+// names are flat: Get, Set and Delete store a key under the path as the
+// sanitized key, that is the sanitized path, a dash and the rest of the key.
+// The names under the path are therefore those that begin with the
+// sanitized path and a dash, compared case-insensitively as Key Vault
+// compares names, and each is listed as the path, "/" and the rest of the
+// name: the key Get reads the same secret back with, and the key env and
+// run name a variable after once the path is cut from it. With path
+// /myapp/prod (or myapp-prod-) the stored name myapp-prod-DB-URL lists as
+// /myapp/prod/DB-URL (or /myapp-prod-/DB-URL).
+type listScope struct {
+	// root is the path without a trailing "/"; "" lists every name as
+	// stored.
+	root string
+	// prefix is the lower-case stored prefix of the names under root, or ""
+	// when root holds no character Key Vault keeps: such a path adds nothing
+	// to a stored name, so every name lies under it (as CanonicalKey reads
+	// it).
+	prefix string
+}
+
+// scopeFor returns the scope of a list under pathPrefix, or under the
+// configured path when pathPrefix is empty.
+func (p *Provider) scopeFor(pathPrefix string) listScope {
+	root := p.root
+	if pathPrefix != "" {
+		root = strings.TrimRight(pathPrefix, "/")
+	}
+	if root == "" {
+		return listScope{}
+	}
+	stored, err := sanitizeKey(root)
+	if err != nil {
+		return listScope{root: root}
+	}
+	return listScope{root: root, prefix: strings.ToLower(stored) + "-"}
+}
+
+// listed returns the stored name, the key under the scope and the version
+// of a listed secret. ok is false for a name outside the scope, for the
+// bare stored prefix (it names no key under the path) and for a managed
+// (certificate-backed) secret skret must not surface as config.
+func (s listScope) listed(prop *azsecrets.SecretProperties) (name, key, versionID string, ok bool) {
 	if prop == nil || prop.ID == nil {
-		return "", "", false
+		return "", "", "", false
 	}
 	if prop.Managed != nil && *prop.Managed {
-		return "", "", false
+		return "", "", "", false
 	}
 	name = prop.ID.Name()
 	versionID = prop.ID.Version()
-	if filter != "" && !strings.HasPrefix(name, filter) {
-		return "", "", false
+	switch {
+	case s.root == "":
+		return name, name, versionID, true
+	case s.prefix == "":
+		return name, s.root + "/" + name, versionID, true
+	case len(name) > len(s.prefix) && strings.EqualFold(name[:len(s.prefix)], s.prefix):
+		return name, s.root + "/" + name[len(s.prefix):], versionID, true
 	}
-	return name, versionID, true
-}
-
-func (p *Provider) filterFor(pathPrefix string) string {
-	if pathPrefix != "" {
-		return prefixFilter(pathPrefix)
-	}
-	return p.prefix
+	return "", "", "", false
 }
 
 // hashLines returns a stable sha256 hex digest of lines, independent of order.

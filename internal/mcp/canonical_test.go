@@ -570,6 +570,49 @@ func TestAzurePathListsNamesThatRead(t *testing.T) {
 	assert.Empty(t, vault.asked)
 }
 
+// An Azure environment whose path is written as a hierarchy lists the
+// secrets stored under the sanitized path, whatever their case, and not the
+// ones that only share its first letters; every listed name reads its
+// secret.
+func TestAzureHierarchicalPathListsNamesThatRead(t *testing.T) {
+	cfg := strings.Replace(azurePathConfig, "path: myapp-prod-", "path: /myapp/prod", 1)
+	require.NotEqual(t, azurePathConfig, cfg)
+	dir := writeFixture(t, cfg, nil)
+	s, err := New(Options{WorkDir: dir, Version: "test-1", AuditWriter: io.Discard})
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = s.Close() })
+	vault := &keyVault{secrets: map[string]string{
+		"myapp-prod-DB-URL":  "db-url-1",
+		"MyApp-Prod-API-KEY": "api-key-1",
+		"myapp-prodx-NOTE":   "prodx-1",
+		"other-app-DB-URL":   "other-1",
+	}}
+	s.openStore = func(o skret.Options) (secretStore, error) {
+		resolved, err := config.Resolve(s.cfg, config.ResolveOpts{Env: o.Env, Provider: o.Provider, Path: o.Path})
+		if err != nil {
+			return nil, err
+		}
+		return &providerStore{p: azure.NewWithClient(vault, resolved.Path), cfg: resolved}, nil
+	}
+
+	text, isErr := toolText(t, toolCall(t, s, 2, "skret_list", `{}`))
+	require.False(t, isErr, text)
+	var names []string
+	require.NoError(t, json.Unmarshal([]byte(text), &names), text)
+	require.Equal(t, []string{"api-key", "db-url"}, names)
+
+	for key, want := range map[string]string{
+		"api-key":            "api-key-1",
+		"db-url":             "db-url-1",
+		"DB_URL":             "db-url-1",
+		"/myapp/prod/DB_URL": "db-url-1",
+	} {
+		text, isErr := toolText(t, toolCall(t, s, 3, "skret_get", mustJSON(map[string]any{"key": key})))
+		require.False(t, isErr, "%s: %s", key, text)
+		assert.Equal(t, want, text, key)
+	}
+}
+
 // A negated character class lists the characters a key may not hold, so it
 // too must be written as the provider names keys: on Key Vault the
 // allowed_keys entry [^A]* would admit ADMIN_SECRET, whose canonical name
