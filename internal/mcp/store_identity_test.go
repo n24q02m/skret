@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -49,7 +50,7 @@ const (
 // holding sharedConfig and skret at an empty credential store, and clears
 // the variables that select a profile or an endpoint, so a test reads no
 // configuration of the machine it runs on.
-func isolateAWSSharedConfig(t *testing.T, sharedConfig string) {
+func isolateAWSSharedConfig(t testing.TB, sharedConfig string) {
 	t.Helper()
 	dir := t.TempDir()
 	configFile, credentialsFile := filepath.Join(dir, "config"), filepath.Join(dir, "credentials")
@@ -321,8 +322,73 @@ func TestDistinctStores(t *testing.T) {
 			for _, k := range []string{"AWS_ENDPOINT_URL", "AWS_ENDPOINT_URL_SSM"} {
 				t.Setenv(k, tc.vars[k])
 			}
-			assert.Equal(t, tc.distinct, distinctStores(&tc.a, &tc.b))
-			assert.Equal(t, tc.distinct, distinctStores(&tc.b, &tc.a), "the relation is symmetric")
+			assert.Equal(t, tc.distinct, distinctStores(&tc.a, &tc.b, configuredEndpoint))
+			assert.Equal(t, tc.distinct, distinctStores(&tc.b, &tc.a, configuredEndpoint), "the relation is symmetric")
+		})
+	}
+}
+
+// awsRegionsConfig is a configuration whose environment all, with path /,
+// and n other environments each keep their secrets in an AWS region of
+// their own, so the stores of all and of each other environment are told
+// apart by region. The last environment reads the profile plain.
+func awsRegionsConfig(n int) string {
+	regions := []string{"eu-west-1", "eu-west-2", "eu-central-1", "us-east-2", "us-west-1", "us-west-2", "ap-south-1", "ap-northeast-1"}
+	cfg := "version: \"1\"\ndefault_env: all\nenvironments:\n  all:\n    provider: aws\n    path: /\n    region: us-east-1\n"
+	for i := range n {
+		cfg += "  e" + strconv.Itoa(i) + ":\n    provider: aws\n    path: /app/e" + strconv.Itoa(i) + "\n    region: " + regions[i] + "\n"
+		if i == n-1 {
+			cfg += "    profile: plain\n"
+		}
+	}
+	return cfg + "mcp:\n  allowed_envs: [all]\n"
+}
+
+// Telling AWS stores apart loads the shared AWS configuration to see
+// whether a profile sets an endpoint. One call loads it once for each
+// profile its environments read, however many environments it compares,
+// and the next call loads it again, so a change made between calls counts.
+func TestDistinctStoresLoadEachProfileOncePerCall(t *testing.T) {
+	isolateAWSSharedConfig(t, plainProfile)
+	t.Setenv("AWS_REGION", "")
+	t.Setenv("SKRET_REGION", "")
+	loads := map[string]int{}
+	orig := configuredEndpoint
+	configuredEndpoint = func(r *config.ResolvedConfig) bool {
+		loads[r.Profile]++
+		return orig(r)
+	}
+	t.Cleanup(func() { configuredEndpoint = orig })
+	s := ssmServer(t, awsRegionsConfig(4), &ssmService{params: map[string][]string{"/app/e0/NOTE": {identityNote}}})
+	for call := 1; call <= 2; call++ {
+		text, isErr := toolText(t, toolCall(t, s, call+1, "skret_get", mustJSON(map[string]any{"key": "/app/e0/NOTE"})))
+		require.False(t, isErr, text)
+		assert.Equal(t, identityNote, text)
+		assert.Equal(t, map[string]int{"": call, "plain": call}, loads, "loads per profile after call %d", call)
+	}
+}
+
+// BenchmarkInnerEnvsAWSRegions measures the nesting check of one call on
+// the environment all of awsRegionsConfig(n).
+func BenchmarkInnerEnvsAWSRegions(b *testing.B) {
+	for _, n := range []int{1, 4, 8} {
+		b.Run(strconv.Itoa(n), func(b *testing.B) {
+			isolateAWSSharedConfig(b, plainProfile)
+			b.Setenv("AWS_REGION", "")
+			b.Setenv("SKRET_REGION", "")
+			dir := b.TempDir()
+			require.NoError(b, os.WriteFile(filepath.Join(dir, ".skret.yaml"), []byte(awsRegionsConfig(n)), 0o600))
+			s, err := New(Options{WorkDir: dir, Version: "test-1", AuditWriter: io.Discard})
+			require.NoError(b, err)
+			b.Cleanup(func() { _ = s.Close() })
+			resolved, err := config.Resolve(s.cfg, config.ResolveOpts{Env: "all"})
+			require.NoError(b, err)
+			c := &providerStore{p: skaws.NewWithClient(&ssmService{}, resolved.Path), cfg: resolved}
+			for b.Loop() {
+				if inner, err := s.innerEnvs("all", "", c); err != nil || len(inner) != 0 {
+					b.Fatalf("innerEnvs = %v, %v", inner, err)
+				}
+			}
 		})
 	}
 }

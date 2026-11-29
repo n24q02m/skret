@@ -64,6 +64,19 @@ func (s *Server) innerEnvs(env, root string, c secretStore) ([]innerEnv, error) 
 	// key of env is then stored, so none is refused here.
 	own, _ := storedPrefix(namer, root)
 	envCfg := c.Config()
+	// Whether an AWS environment has a configured endpoint depends on its
+	// profile alone (skaws.ConfiguredEndpoint), and finding out loads the
+	// shared AWS configuration, so this call loads it once per profile, not
+	// twice per environment.
+	endpoints := map[string]bool{}
+	endpoint := func(r *config.ResolvedConfig) bool {
+		configured, ok := endpoints[r.Profile]
+		if !ok {
+			configured = configuredEndpoint(r)
+			endpoints[r.Profile] = configured
+		}
+		return configured
+	}
 	var inner []innerEnv
 	for _, other := range s.envNames() {
 		if other == env {
@@ -73,7 +86,7 @@ func (s *Server) innerEnvs(env, root string, c secretStore) ([]innerEnv, error) 
 		if err != nil {
 			return nil, skret.NewError(skret.ExitConfigError, "failed to resolve configuration", err)
 		}
-		if o.Provider != envCfg.Provider || distinctStores(envCfg, o) {
+		if o.Provider != envCfg.Provider || distinctStores(envCfg, o, endpoint) {
 			continue
 		}
 		path := strings.TrimRight(o.Path, "/")
@@ -94,14 +107,15 @@ func (s *Server) innerEnvs(env, root string, c secretStore) ([]innerEnv, error) 
 // other pair is taken as one store, among them a local file not yet
 // created, an AWS region left to the shared configuration, a vault URL on
 // any other host, the same vault name in two clouds, and every GCP pair,
-// which holds no path.
-func distinctStores(a, b *config.ResolvedConfig) bool {
+// which holds no path. endpoint reports whether the client of an AWS
+// environment has a configured endpoint, as configuredEndpoint does.
+func distinctStores(a, b *config.ResolvedConfig, endpoint func(*config.ResolvedConfig) bool) bool {
 	switch a.Provider {
 	case "local":
 		return distinctFiles(a.File, b.File)
 	case "aws":
 		return awsRegion(a.Region) && awsRegion(b.Region) && a.Region != b.Region &&
-			!skaws.ConfiguredEndpoint(a) && !skaws.ConfiguredEndpoint(b)
+			!endpoint(a) && !endpoint(b)
 	case "oci":
 		va, vb := strings.TrimSpace(a.VaultID), strings.TrimSpace(b.VaultID)
 		return va != "" && vb != "" && !strings.EqualFold(va, vb)
@@ -112,6 +126,10 @@ func distinctStores(a, b *config.ResolvedConfig) bool {
 	}
 	return false
 }
+
+// configuredEndpoint is skaws.ConfiguredEndpoint, a variable so tests can
+// count the calls.
+var configuredEndpoint = skaws.ConfiguredEndpoint
 
 // distinctFiles reports whether a and b are two existing files that are
 // not one file.
