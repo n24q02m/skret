@@ -379,6 +379,52 @@ func TestResolve_GCPPathRejected(t *testing.T) {
 	assert.ErrorContains(t, err, "path must be empty for gcp provider")
 }
 
+// An override cannot give a gcp environment the path its config may not
+// hold: a path from --path or SKRET_PATH, or a switch to gcp by --provider
+// or SKRET_PROVIDER in an environment with a path, is rejected, and the
+// error names the setting the path came from.
+func TestResolve_GCPPathOverrideRejected(t *testing.T) {
+	gcpEnv := config.Environment{Provider: "gcp", Project: "p"}
+	awsEnv := config.Environment{Provider: "aws", Path: "/app/prod"}
+	for _, tc := range []struct {
+		name    string
+		env     config.Environment
+		opts    config.ResolveOpts
+		vars    map[string]string
+		setting string
+	}{
+		{name: "path flag", env: gcpEnv, opts: config.ResolveOpts{Path: "/app/prod"}, setting: "--path"},
+		{name: "path flag without a leading slash", env: gcpEnv, opts: config.ResolveOpts{Path: "app/prod"}, setting: "--path"},
+		{name: "SKRET_PATH", env: gcpEnv, vars: map[string]string{"SKRET_PATH": "/app/prod"}, setting: "SKRET_PATH"},
+		{name: "path flag over SKRET_PATH", env: gcpEnv, opts: config.ResolveOpts{Path: "/app/prod"}, vars: map[string]string{"SKRET_PATH": "/other"}, setting: "--path"},
+		{name: "provider flag", env: awsEnv, opts: config.ResolveOpts{Provider: "gcp"}, setting: "the config"},
+		{name: "SKRET_PROVIDER", env: awsEnv, vars: map[string]string{"SKRET_PROVIDER": "gcp"}, setting: "the config"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Setenv("SKRET_PATH", "")
+			t.Setenv("SKRET_PROVIDER", "")
+			for k, v := range tc.vars {
+				t.Setenv(k, v)
+			}
+			cfg := &config.Config{
+				Version:      "1",
+				DefaultEnv:   "prod",
+				Environments: map[string]config.Environment{"prod": tc.env},
+			}
+			resolved, err := config.Resolve(cfg, tc.opts)
+			require.Error(t, err)
+			assert.Nil(t, resolved)
+			assert.Equal(t, `config: environment "prod": path "/app/prod" (from `+tc.setting+`) must be empty for gcp provider (GCP secret ids are flat; use one GCP project per environment)`, err.Error())
+
+			// Where the environment keeps its secrets is still reported.
+			location, err := config.ResolveLocation(cfg, tc.opts)
+			require.NoError(t, err)
+			assert.Equal(t, "gcp", location.Provider)
+			assert.Equal(t, "/app/prod", location.Path)
+		})
+	}
+}
+
 func TestResolve_OCIMissingCompartmentID(t *testing.T) {
 	cfg := &config.Config{
 		Version:    "1",
