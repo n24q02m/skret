@@ -73,6 +73,17 @@ func (p *Provider) CanonicalKey(key string) (string, error) {
 	return p.root + "/" + name, nil
 }
 
+// StoredName implements provider.KeyNamer: Key Vault keeps a secret under
+// the sanitized key, whatever the path, and compares names
+// case-insensitively, so the name is reported in lower case.
+func (p *Provider) StoredName(_, key string) (string, error) {
+	name, err := sanitizeKey(key)
+	if err != nil {
+		return "", fmt.Errorf("azure: key %q: %w", key, err)
+	}
+	return strings.ToLower(name), nil
+}
+
 // versionNumber folds a Key Vault version ID (a 32-char random hex string,
 // 128 bits) into the non-negative int64 space the provider contract uses.
 // The first 15 hex characters (60 bits) are taken directly; IDs that are

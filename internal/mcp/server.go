@@ -88,7 +88,7 @@ type Server struct {
 // secretStore is the part of a skret client the tools use. *skret.Client
 // implements it; tests substitute a store that records its calls. Provider
 // is consulted only for the provider.KeyNamer of a provider that rewrites
-// key names, never for a provider call.
+// or refuses key names, never for a provider call.
 type secretStore interface {
 	Get(ctx context.Context, key string) (*provider.Secret, error)
 	List(ctx context.Context) ([]*provider.Secret, error)

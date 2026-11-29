@@ -66,3 +66,20 @@ func TestCanonicalKeyInvalidKeys(t *testing.T) {
 		require.Error(t, getErr, "%q", key)
 	}
 }
+
+// A secret is stored under the secret id of its key; the path argument
+// changes nothing, as a gcp environment has no path, and a key that is no
+// valid secret id is refused.
+func TestStoredNameIsTheSecretID(t *testing.T) {
+	namer, ok := newProvider(newFakeGCP()).(provider.KeyNamer)
+	require.True(t, ok)
+	for _, path := range []string{"", "/", "/myapp/prod"} {
+		for _, key := range []string{"/DB_PASSWORD", "DB_PASSWORD"} {
+			got, err := namer.StoredName(path, key)
+			require.NoError(t, err, "%s %s", path, key)
+			assert.Equal(t, "DB_PASSWORD", got, "%s %s", path, key)
+		}
+		_, err := namer.StoredName(path, "/myapp/prod/DB_PASSWORD")
+		require.Error(t, err, path)
+	}
+}

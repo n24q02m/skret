@@ -77,16 +77,28 @@ type VersionedReader interface {
 // derived from its key in a way that is not one to one, so that several
 // spellings of a key read the same secret: Azure Key Vault rewrites
 // characters it cannot hold and compares names case-insensitively, OCI Vault
-// encodes "/" inside a key, and GCP Secret Manager drops a leading "/".
+// encodes "/" inside a key, GCP Secret Manager drops a leading "/", and AWS
+// SSM Parameter Store reads a ":" suffix as a version or label selector, an
+// ARN as the parameter it names, and surrounding whitespace as absent.
 //
 // CanonicalKey maps a key, as passed to Get or as returned by List, to the
 // one name shared by every spelling that reaches the same secret. A secret
 // under the configured path P is named P + "/" + its name relative to P
 // (P without a trailing "/"), so callers scope canonical names to P the way
-// they scope hierarchical keys. A key the provider cannot store is an error.
-// CanonicalKey does no I/O and is safe for concurrent use.
+// they scope hierarchical keys. A key the provider cannot store, or would
+// read as the name of another secret, is an error. CanonicalKey does no I/O
+// and is safe for concurrent use.
+//
+// StoredName maps a key, as CanonicalKey takes it, to the name the store
+// keeps its secret under when the provider is configured with path, which
+// stands in for the provider's own path. Keys of environments on one store,
+// whatever path each is configured with, reach the same secret exactly
+// when their stored names are equal; the name is case folded where the
+// store compares names that way. A key the provider cannot store is an
+// error. StoredName does no I/O and is safe for concurrent use.
 type KeyNamer interface {
 	CanonicalKey(key string) (string, error)
+	StoredName(path, key string) (string, error)
 }
 
 // SecretProvider is the core abstraction for all secret backends.

@@ -118,3 +118,28 @@ func TestCanonicalKeyOutsideThePathAndInvalidKeys(t *testing.T) {
 		require.ErrorIs(t, getErr, provider.ErrNotFound, "%q", key)
 	}
 }
+
+// Key Vault keeps a secret under the sanitized key whatever path the
+// provider is configured with, and compares names case-insensitively, so
+// the stored name of a key is the vault name the read asks for, case
+// folded, under every path.
+func TestStoredNameIsTheVaultNameTheReadAsksFor(t *testing.T) {
+	ctx := context.Background()
+	for _, path := range []string{"", "/myapp/prod", "/other"} {
+		vault := &nameRecorder{fakeVault: newFakeVault(nil)}
+		p := skazure.NewWithClient(vault, path)
+		namer, ok := p.(provider.KeyNamer)
+		require.True(t, ok)
+		for _, key := range []string{"/myapp/prod/DB_PASSWORD", "myapp-prod-db-password", "MYAPP.PROD.DB.PASSWORD"} {
+			vault.names = nil
+			_, _ = p.Get(ctx, key)
+			require.Len(t, vault.names, 1, key)
+			got, err := namer.StoredName("/unrelated", key)
+			require.NoError(t, err, key)
+			assert.Equal(t, strings.ToLower(vault.names[0]), got, "%s %s", path, key)
+			assert.Equal(t, "myapp-prod-db-password", got, "%s %s", path, key)
+		}
+		_, err := namer.StoredName(path, "___")
+		require.Error(t, err)
+	}
+}

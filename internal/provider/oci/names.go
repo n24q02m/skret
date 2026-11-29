@@ -100,6 +100,14 @@ func (p *Provider) CanonicalKey(key string) (string, error) {
 	return canonical, nil
 }
 
+// StoredName implements provider.KeyNamer: it is the secret name a key is
+// stored under when the provider is configured with path, so the key
+// "myapp-prod_X" under path "/" and the key "/myapp/prod/X" under
+// "/myapp/prod" both name the secret "myapp-prod_X".
+func (p *Provider) StoredName(path, key string) (string, error) {
+	return secretNameFor(path, key)
+}
+
 // validSecretName reports whether name fits the OCI Vault secret-name rule:
 // 1-255 characters of letters, digits, periods, hyphens and underscores.
 func validSecretName(name string) bool {

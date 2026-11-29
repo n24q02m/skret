@@ -47,6 +47,9 @@ func (lossyProvider) CanonicalKey(key string) (string, error) {
 	return strings.NewReplacer("_", "-", ".", "-").Replace(strings.ToLower(key)), nil
 }
 
+// StoredName is the canonical name: a lossy store keeps a secret under it.
+func (l lossyProvider) StoredName(_, key string) (string, error) { return l.CanonicalKey(key) }
+
 // lossyStore serves a fakeAccount through lossyProvider: a key reads the
 // stored secret whose name has the same canonical name, and a write keeps
 // the stored spelling of a secret that exists.
@@ -308,6 +311,8 @@ func TestPatternTheProviderRewritesRefusesItsEnvironment(t *testing.T) {
 type namerFunc func(string) (string, error)
 
 func (f namerFunc) CanonicalKey(key string) (string, error) { return f(key) }
+
+func (f namerFunc) StoredName(_, key string) (string, error) { return f(key) }
 
 // The pattern check reads a pattern the way path.Match does and answers for
 // every pattern: a malformed one, one the provider cannot name and one whose

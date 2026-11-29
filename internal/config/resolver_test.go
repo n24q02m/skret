@@ -495,3 +495,89 @@ func TestAnchorToDirAnchorsMCPAuditLog(t *testing.T) {
 	cfg.MCP = nil
 	assert.NotPanics(t, func() { config.AnchorToDir(cfg, dir) }, "a config without an mcp block anchors nothing")
 }
+
+// --- ResolveLocation: where an environment keeps its secrets, even when its
+// configuration is incomplete ---
+
+func TestResolveLocation_IncompleteEnvironmentKeepsItsPath(t *testing.T) {
+	cfg := &config.Config{
+		Version:    "1",
+		DefaultEnv: "prod",
+		Environments: map[string]config.Environment{
+			"prod": {Provider: "local", Path: "/myapp/prod", File: "./.secrets.yaml"},
+			"eu":   {Provider: "local", Path: "myapp/prod/eu/"}, // deliberately incomplete: no File
+		},
+	}
+
+	_, err := config.Resolve(cfg, config.ResolveOpts{Env: "eu"})
+	require.ErrorContains(t, err, "file")
+
+	loc, err := config.ResolveLocation(cfg, config.ResolveOpts{Env: "eu"})
+	require.NoError(t, err)
+	assert.Equal(t, "eu", loc.EnvName)
+	assert.Equal(t, "local", loc.Provider)
+	assert.Equal(t, "/myapp/prod/eu/", loc.Path)
+	assert.Empty(t, loc.File)
+}
+
+// ResolveLocation gives what Resolve gives, by the same precedence: flags,
+// then SKRET_* and provider variables, then the environment. That covers
+// the fields that tell stores apart: the region, the file and the vault.
+func TestResolveLocation_FollowsResolvePrecedence(t *testing.T) {
+	envs := map[string]config.Environment{
+		"prod":    {Provider: "aws", Path: "/app/prod", Region: "placeholder-region-1", File: "./.secrets.yaml"},
+		"staging": {Provider: "aws", Path: "/app/staging", Region: "placeholder-region-2", File: "./.secrets.yaml"},
+		"vault":   {Provider: "oci", Path: "/app/vault", CompartmentID: "ocid1.compartment.oc1..placeholder", VaultID: "ocid1.vault.oc1..placeholder", KeyID: "ocid1.key.oc1..placeholder"},
+		"kv":      {Provider: "azure", VaultName: "placeholder-vault", VaultURL: "https://placeholder-vault.vault.azure.net"},
+	}
+	cfg := &config.Config{Version: "1", DefaultEnv: "prod", Environments: envs}
+	cases := map[string]struct {
+		opts                           config.ResolveOpts
+		vars                           map[string]string
+		wantProv, wantPath, wantRegion string
+	}{
+		"default env":       {wantProv: "aws", wantPath: "/app/prod", wantRegion: "placeholder-region-1"},
+		"env var selection": {vars: map[string]string{"SKRET_ENV": "staging"}, wantProv: "aws", wantPath: "/app/staging", wantRegion: "placeholder-region-2"},
+		"env var overrides": {
+			opts: config.ResolveOpts{Env: "staging"}, vars: map[string]string{"SKRET_PROVIDER": "local", "SKRET_PATH": "env-override", "AWS_REGION": "placeholder-region-3"},
+			wantProv: "local", wantPath: "/env-override", wantRegion: "placeholder-region-3",
+		},
+		"flag overrides": {
+			opts: config.ResolveOpts{Env: "staging", Provider: "local", Path: "/flag/path"}, vars: map[string]string{"SKRET_PROVIDER": "aws", "SKRET_PATH": "/env-override", "SKRET_REGION": "placeholder-region-4"},
+			wantProv: "local", wantPath: "/flag/path", wantRegion: "placeholder-region-4",
+		},
+		"mangled flag path": {opts: config.ResolveOpts{Path: "C:/Users/x/scoop/apps/git/2.54.0/myapp/dev"}, wantProv: "aws", wantPath: "/myapp/dev", wantRegion: "placeholder-region-1"},
+		"oci vault":         {opts: config.ResolveOpts{Env: "vault"}, wantProv: "oci", wantPath: "/app/vault", wantRegion: ""},
+		"azure vault":       {opts: config.ResolveOpts{Env: "kv"}, wantProv: "azure", wantPath: "", wantRegion: ""},
+	}
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			for _, k := range []string{"SKRET_ENV", "SKRET_PROVIDER", "SKRET_PATH", "SKRET_REGION", "AWS_REGION"} {
+				t.Setenv(k, tc.vars[k])
+			}
+			loc, err := config.ResolveLocation(cfg, tc.opts)
+			require.NoError(t, err)
+			assert.Equal(t, tc.wantProv, loc.Provider)
+			assert.Equal(t, tc.wantPath, loc.Path)
+			assert.Equal(t, tc.wantRegion, loc.Region)
+
+			resolved, err := config.Resolve(cfg, tc.opts)
+			require.NoError(t, err)
+			assert.Equal(t, resolved, loc)
+		})
+	}
+}
+
+func TestResolveLocation_UnknownOrMissingEnvironment(t *testing.T) {
+	cfg := &config.Config{
+		Version: "1",
+		Environments: map[string]config.Environment{
+			"prod":    {Provider: "aws", Path: "/app/prod"},
+			"staging": {Provider: "aws", Path: "/app/staging"},
+		},
+	}
+	_, err := config.ResolveLocation(cfg, config.ResolveOpts{Env: "nonexistent"})
+	assert.ErrorContains(t, err, "nonexistent")
+	_, err = config.ResolveLocation(cfg, config.ResolveOpts{})
+	assert.ErrorContains(t, err, "no environment specified")
+}
