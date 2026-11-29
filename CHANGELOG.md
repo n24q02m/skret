@@ -4,6 +4,28 @@ All notable changes to this project will be documented in this file.
 
 <!-- version list -->
 
+## v1.44.0-beta.5 (2026-11-29)
+
+### Bug Fixes
+
+- Build the agent e2e run child as its own program
+  ([#1045](https://github.com/n24q02m/skret/pull/1045),
+  [`93c3bf7`](https://github.com/n24q02m/skret/commit/93c3bf779a9f25ce904b539522c3228092e9be29))
+
+- Load the shared AWS configuration once per profile when telling stores apart
+  ([#1046](https://github.com/n24q02m/skret/pull/1046),
+  [`b6a680b`](https://github.com/n24q02m/skret/commit/b6a680b06b1ea3ce1ae18f068a1f2610023af28d))
+
+- Reject a path an override gives a GCP environment
+  ([#1043](https://github.com/n24q02m/skret/pull/1043),
+  [`0aece1c`](https://github.com/n24q02m/skret/commit/0aece1c6a562f2da3d2991e6cd24978c144cacbc))
+
+### Features
+
+- Regenerate demo.gif ([#1044](https://github.com/n24q02m/skret/pull/1044),
+  [`b3cb605`](https://github.com/n24q02m/skret/commit/b3cb6054e522d930e3602186e928ea4f316a6c92))
+
+
 ## v1.44.0-beta.4 (2026-11-29)
 
 ### Bug Fixes
