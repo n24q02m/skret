@@ -65,7 +65,18 @@ func Resolve(cfg *Config, opts ResolveOpts) (*ResolvedConfig, error) {
 	if err := env.validate(envName); err != nil {
 		return nil, err
 	}
-	return resolveEnv(cfg, opts, envName, env), nil
+	resolved := resolveEnv(cfg, opts, envName, env)
+	// env.validate sees the environment as configured; an override can still
+	// hand a gcp environment a path (--path, SKRET_PATH) or switch an
+	// environment with a path to gcp (--provider, SKRET_PROVIDER). GCP secret
+	// ids are flat, so under a path a key names no secret id and a listed id
+	// does not read back.
+	if resolved.Provider == "gcp" && resolved.Path != "" {
+		flagPath, _ := ResolvePath(opts.Path)
+		_, setting := pathSetting(flagPath, env)
+		return nil, fmt.Errorf("config: environment %q: path %q (from %s) must be empty for gcp provider (GCP secret ids are flat; use one GCP project per environment)", envName, resolved.Path, setting)
+	}
+	return resolved, nil
 }
 
 // ResolveLocation returns what Resolve returns for the environment opts
@@ -132,10 +143,23 @@ func resolveProvider(opts ResolveOpts, env Environment) string {
 	return firstNonEmpty(opts.Provider, os.Getenv("SKRET_PROVIDER"), env.Provider)
 }
 
-// resolvePath is the path of env, normalized: flagPath (the --path flag as
-// ResolvePath recovered it), else SKRET_PATH, else the environment's path.
+// resolvePath is the path of env, normalized, as pathSetting picks it.
 func resolvePath(flagPath string, env Environment) string {
-	return NormalizeSSMPath(firstNonEmpty(flagPath, os.Getenv("SKRET_PATH"), env.Path))
+	value, _ := pathSetting(flagPath, env)
+	return NormalizeSSMPath(value)
+}
+
+// pathSetting returns the path of env and the setting it comes from:
+// flagPath (the --path flag as ResolvePath recovered it), else SKRET_PATH,
+// else the environment's path.
+func pathSetting(flagPath string, env Environment) (value, setting string) {
+	if flagPath != "" {
+		return flagPath, "--path"
+	}
+	if v := os.Getenv("SKRET_PATH"); v != "" {
+		return v, "SKRET_PATH"
+	}
+	return env.Path, "the config"
 }
 
 // AnchorToDir rewrites every environment's relative `file` and `audit_log`

@@ -226,7 +226,7 @@ skret validates the config at load time and fails fast on errors:
 3. `default_env`, if set, must reference an existing environment name
 4. Each environment must have a `provider` field
 5. AWS environments must have a `path` field
-6. GCP environments must have a `project` field, and `path` must be empty (GCP secret ids are flat; isolate environments by project)
+6. GCP environments must have a `project` field, and `path` must be empty, including a path set by `--path` or `SKRET_PATH` and the path of an environment switched to `gcp` by `--provider` or `SKRET_PROVIDER` (GCP secret ids are flat; isolate environments by project)
 7. Azure environments must have one of `vault_url` or `vault_name` (setting both requires them to agree)
 8. OCI environments must have `compartment_id` and `vault_id` fields
 9. Local environments must have a `file` field

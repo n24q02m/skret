@@ -51,8 +51,9 @@ environments:
 ```
 
 GCP secret ids are **flat** -- no path hierarchy exists. Keep `path` empty
-(config validation rejects a non-empty `path` for gcp environments) and
-isolate environments by **project**, or by naming convention
+(config validation rejects a non-empty `path` for gcp environments, and a
+command fails when `--path` or `SKRET_PATH` sets one) and isolate
+environments by **project**, or by naming convention
 (`prod-DATABASE_URL`). Keys must match `^[a-zA-Z0-9_-]{1,255}$`; anything
 else is rejected before an API call with an actionable error.
 
