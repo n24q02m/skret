@@ -4,6 +4,31 @@ All notable changes to this project will be documented in this file.
 
 <!-- version list -->
 
+## v1.44.0-beta.3 (2026-11-29)
+
+### Bug Fixes
+
+- Judge nested MCP environments by the names the store keeps secrets under
+  ([#1039](https://github.com/n24q02m/skret/pull/1039),
+  [`45631a0`](https://github.com/n24q02m/skret/commit/45631a0dfd0c49d23ae85530843f6dfc5588c634))
+
+- Name one-level SSM parameters as SSM lists them and tell MCP environment stores apart
+  ([#1039](https://github.com/n24q02m/skret/pull/1039),
+  [`45631a0`](https://github.com/n24q02m/skret/commit/45631a0dfd0c49d23ae85530843f6dfc5588c634))
+
+- Pin the MCP verdict of every SSM spelling of a denied parameter
+  ([#1039](https://github.com/n24q02m/skret/pull/1039),
+  [`45631a0`](https://github.com/n24q02m/skret/commit/45631a0dfd0c49d23ae85530843f6dfc5588c634))
+
+- Refuse MCP keys that reach a secret outside the key policy
+  ([#1039](https://github.com/n24q02m/skret/pull/1039),
+  [`45631a0`](https://github.com/n24q02m/skret/commit/45631a0dfd0c49d23ae85530843f6dfc5588c634))
+
+- Tell MCP environment stores apart only on configuration that names them
+  ([#1039](https://github.com/n24q02m/skret/pull/1039),
+  [`45631a0`](https://github.com/n24q02m/skret/commit/45631a0dfd0c49d23ae85530843f6dfc5588c634))
+
+
 ## v1.44.0-beta.2 (2026-11-28)
 
 ### Bug Fixes
