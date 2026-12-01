@@ -4,6 +4,33 @@ All notable changes to this project will be documented in this file.
 
 <!-- version list -->
 
+## v1.44.0 (2026-12-01)
+
+### Bug Fixes
+
+- Pass ephemeral git extraheader via GIT_CONFIG env to preserve git push --atomic
+  ([#1053](https://github.com/n24q02m/skret/pull/1053),
+  [`0ee7365`](https://github.com/n24q02m/skret/commit/0ee73656021769ab349013acd160761583b15f45))
+
+- Upgrade astro, postcss-selector-parser, and undici in docs to resolve OSV CVEs
+  ([#1052](https://github.com/n24q02m/skret/pull/1052),
+  [`32d183a`](https://github.com/n24q02m/skret/commit/32d183a5f1bd85efc203513575fd6a4fc2e85939))
+
+- Upgrade vite, zod, undici, and vitest in docs and hub to resolve OSV CVEs
+  ([#1052](https://github.com/n24q02m/skret/pull/1052),
+  [`32d183a`](https://github.com/n24q02m/skret/commit/32d183a5f1bd85efc203513575fd6a4fc2e85939))
+
+- Wrap cd bunx with sfw, add installer-smoke permissions, and disable checkout credential
+  persistence ([#1053](https://github.com/n24q02m/skret/pull/1053),
+  [`0ee7365`](https://github.com/n24q02m/skret/commit/0ee73656021769ab349013acd160761583b15f45))
+
+### Features
+
+- Apply CICD-2026 Wave 5 hardening and pin better-semantic-release v1.15.0
+  ([#1052](https://github.com/n24q02m/skret/pull/1052),
+  [`32d183a`](https://github.com/n24q02m/skret/commit/32d183a5f1bd85efc203513575fd6a4fc2e85939))
+
+
 ## v1.44.0-beta.5 (2026-11-29)
 
 ### Bug Fixes
