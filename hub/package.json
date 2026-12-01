@@ -15,14 +15,14 @@
     "@cloudflare/containers": "^0.3.7"
   },
   "devDependencies": {
-    "@biomejs/biome": "^2.5.15",
+    "@biomejs/biome": "^2.6.9",
     "@cloudflare/vitest-pool-workers": "^0.23.0",
     "@cloudflare/workers-types": "^4.20260702.1",
     "oxfmt": "^0.71.0",
-    "oxlint": "^1.86.0",
+    "oxlint": "^1.95.0",
     "typescript": "^5.9.3",
-    "vitest": "^4.1.10",
-    "wrangler": "^4.120.0"
+    "vitest": "^4.1.12",
+    "wrangler": "^4.168.0"
   },
   "trustedDependencies": [
     "esbuild",
@@ -33,6 +33,7 @@
     "sharp": "^0.35.4",
     "wrangler": "^4.120.0",
     "ws": "^8.21.0",
-    "undici": "^7.30.0"
+    "undici": "^7.30.2",
+    "zod": "^4.6.7"
   }
 }
