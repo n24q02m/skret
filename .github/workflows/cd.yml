@@ -664,19 +664,22 @@ jobs:
           test "$(git rev-parse "refs/tags/$EXPECTED_TAG^{commit}")" = "$EXPECTED_RELEASE_COMMIT"
 
           auth_header="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$APP_TOKEN" | base64 -w0)"
-          remote_main="$(git -c "http.https://github.com/.extraheader=$auth_header" ls-remote origin refs/heads/main | cut -f1)"
-          remote_tag="$(git -c "http.https://github.com/.extraheader=$auth_header" ls-remote origin "refs/tags/$EXPECTED_TAG" | cut -f1)"
+          export GIT_CONFIG_COUNT=1
+          export GIT_CONFIG_KEY_0="http.https://github.com/.extraheader"
+          export GIT_CONFIG_VALUE_0="$auth_header"
+          remote_main="$(git ls-remote origin refs/heads/main | cut -f1)"
+          remote_tag="$(git ls-remote origin "refs/tags/$EXPECTED_TAG" | cut -f1)"
           prepared_tag="$(git rev-parse "refs/tags/$EXPECTED_TAG")"
           if [ "$remote_main" = "$EXPECTED_SHA" ] && [ -z "$remote_tag" ]; then
-            git -c "http.https://github.com/.extraheader=$auth_header" push --atomic origin \
+            git push --atomic origin \
               refs/heads/release-candidate:refs/heads/main \
               "refs/tags/$EXPECTED_TAG:refs/tags/$EXPECTED_TAG"
           elif [ "$remote_main" != "$EXPECTED_RELEASE_COMMIT" ] || [ "$remote_tag" != "$prepared_tag" ]; then
             echo "remote release refs drifted from the exact prepared transaction" >&2
             exit 1
           fi
-          test "$(git -c "http.https://github.com/.extraheader=$auth_header" ls-remote origin refs/heads/main | cut -f1)" = "$EXPECTED_RELEASE_COMMIT"
-          test "$(git -c "http.https://github.com/.extraheader=$auth_header" ls-remote origin "refs/tags/$EXPECTED_TAG" | cut -f1)" = "$prepared_tag"
+          test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$EXPECTED_RELEASE_COMMIT"
+          test "$(git ls-remote origin "refs/tags/$EXPECTED_TAG" | cut -f1)" = "$prepared_tag"
           {
             printf 'version=%s\n' "$EXPECTED_VERSION"
             printf 'tag=%s\n' "$EXPECTED_TAG"
