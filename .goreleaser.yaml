@@ -4,6 +4,7 @@ release:
   # Mark -beta/-rc tags as GitHub pre-releases so a beta never takes the
   # "Latest" slot that install scripts and `gh release view --latest` read.
   prerelease: auto
+  use_existing_draft: true
 
 builds:
   - id: skret

@@ -7,7 +7,7 @@ from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 CD_WORKFLOW = REPO_ROOT / ".github" / "workflows" / "cd.yml"
-G1_SHA = "0cc137a9f9254fb4163d727c20026cb81a5a6880"
+G1_SHA = "d41a1f201db5de6a912f20291806a56ff6e3ec42"
 
 
 class CandidateReleaseWorkflowTests(unittest.TestCase):
