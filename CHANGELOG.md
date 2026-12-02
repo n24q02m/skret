@@ -4,6 +4,14 @@ All notable changes to this project will be documented in this file.
 
 <!-- version list -->
 
+## v1.44.1 (2026-12-02)
+
+### Bug Fixes
+
+- Update G1 publisher pin for immutable releases
+  ([`3d3a8d5`](https://github.com/n24q02m/skret/commit/3d3a8d50b08cc4cf97f2fd84b77ec64cf5d79d94))
+
+
 ## v1.44.0 (2026-12-01)
 
 ### Bug Fixes
