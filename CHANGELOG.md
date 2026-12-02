@@ -4,6 +4,14 @@ All notable changes to this project will be documented in this file.
 
 <!-- version list -->
 
+## v1.44.2 (2026-12-02)
+
+### Bug Fixes
+
+- Update G1 publisher pin for bounded draft listing
+  ([`30dea9c`](https://github.com/n24q02m/skret/commit/30dea9c84b46b49c787d2bac5903ec82bd3f451a))
+
+
 ## v1.44.1 (2026-12-02)
 
 ### Bug Fixes
