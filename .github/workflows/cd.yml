@@ -69,7 +69,7 @@ jobs:
           esac
       - id: probe
         name: Probe whether a release is due (no push)
-        uses: n24q02m/better-semantic-release@d41a1f201db5de6a912f20291806a56ff6e3ec42 # v1.15.0
+        uses: n24q02m/better-semantic-release@d0aace8fd4bd8540913574dae5a53ebd9151dcba # v1.16.0-beta.1
         with:
           github_token: ${{ github.token }}
           config_file: semantic-release.toml
@@ -125,7 +125,7 @@ jobs:
       # remain impossible in the prepare job.
       - id: release
         name: Prepare local release commit and tag
-        uses: n24q02m/better-semantic-release@d41a1f201db5de6a912f20291806a56ff6e3ec42 # v1.15.0
+        uses: n24q02m/better-semantic-release@d0aace8fd4bd8540913574dae5a53ebd9151dcba # v1.16.0-beta.1
         with:
           github_token: ${{ github.token }}
           config_file: semantic-release.toml
@@ -823,7 +823,7 @@ jobs:
           PY
       - id: publisher
         name: Publish exact release assets through signed G1 publisher
-        uses: n24q02m/better-semantic-release/publish-action@d41a1f201db5de6a912f20291806a56ff6e3ec42 # v1.15.0
+        uses: n24q02m/better-semantic-release/publish-action@d0aace8fd4bd8540913574dae5a53ebd9151dcba # v1.16.0-beta.1
         with:
           manifest: release-manifest.json
           token: ${{ steps.app-token.outputs.token }}
