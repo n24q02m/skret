@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/n24q02m/skret/internal/auth"
@@ -403,4 +404,44 @@ func TestImportDeduplicate_Coverage(t *testing.T) {
 		assert.Equal(t, "V1", m["K1"])
 		assert.Equal(t, 0, skipped)
 	})
+}
+
+type keyNamerMockProvider struct {
+	mockProvider
+}
+
+func (k *keyNamerMockProvider) CanonicalKey(key string) (string, error) {
+	return strings.ToLower(strings.ReplaceAll(key, "_", "-")), nil
+}
+
+func (k *keyNamerMockProvider) StoredName(_, key string) (string, error) {
+	return k.CanonicalKey(key)
+}
+
+func TestImport_KeyNamerConflictDetection(t *testing.T) {
+	dir := t.TempDir()
+	envPath := filepath.Join(dir, ".env")
+	require.NoError(t, os.WriteFile(envPath, []byte("DB_URL=new\nOTHER_KEY=val\n"), 0o600))
+
+	var written []string
+	p := &keyNamerMockProvider{
+		mockProvider: mockProvider{
+			listFunc: func(context.Context, string) ([]*provider.Secret, error) {
+				return []*provider.Secret{{Key: "db-url"}}, nil
+			},
+			setFunc: func(_ context.Context, key, _ string, _ provider.SecretMeta) error {
+				written = append(written, key)
+				return nil
+			},
+		},
+	}
+
+	oSkip := &importOptions{from: "dotenv", file: envPath, onConflict: "skip"}
+	require.NoError(t, oSkip.runWithProvider(context.Background(), &cobra.Command{}, p))
+	assert.Equal(t, []string{"OTHER_KEY"}, written)
+
+	oFail := &importOptions{from: "dotenv", file: envPath, onConflict: "fail"}
+	err := oFail.runWithProvider(context.Background(), &cobra.Command{}, p)
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), `conflict on "DB_URL"`)
 }

@@ -2,6 +2,7 @@ package local
 
 import (
 	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"testing"
@@ -160,4 +161,92 @@ func TestSplitLines_TrimsCR(t *testing.T) {
 	assert.Equal(t, []string{"a", "b", "c"}, splitLines("a\r\nb\r\nc"))
 	assert.Equal(t, []string{"a", "b", ""}, splitLines("a\nb\r\n"))
 	assert.Equal(t, []string{""}, splitLines(""))
+}
+
+func TestSave_EncryptedAndErrorBranches(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, ".secrets.yaml")
+
+	// Non-legacy encrypted SealWithMeta save branch.
+	pEncOK := &Provider{
+		filePath: path,
+		encCfg:   true,
+		keyMat:   "test-passphrase-material",
+		data:     localFile{Version: "1", Secrets: map[string]string{"K": "v"}},
+	}
+	require.NoError(t, pEncOK.save())
+
+	// Legacy SealLegacyWithMeta + ensureKey error branches.
+	pLegacy := &Provider{
+		filePath:  filepath.Join(dir, ".legacy.yaml"),
+		encCfg:    true,
+		encLegacy: true,
+		keyLegacy: true,
+		keyMat:    "legacy-passphrase-material",
+		data:      localFile{Version: "1", Secrets: map[string]string{"K": "v"}},
+	}
+	require.NoError(t, pLegacy.save())
+
+	// Empty keyMat + isolated empty home forces ensureKey failure (non-interactive).
+	iso := t.TempDir()
+	t.Setenv("HOME", iso)
+	t.Setenv("USERPROFILE", iso)
+	t.Setenv("APPDATA", iso)
+	t.Setenv("LOCALAPPDATA", iso)
+	t.Setenv("XDG_CONFIG_HOME", iso)
+	t.Setenv("SKRET_AGE_KEY", "")
+	t.Setenv("SKRET_AGE_KEY_FILE", "")
+	t.Setenv("SKRET_MASTER_KEY", "")
+	t.Setenv("SKRET_PASSPHRASE", "")
+	pKeyErr := &Provider{
+		filePath: path,
+		encCfg:   true,
+		data:     localFile{Version: "1", Secrets: map[string]string{"K": "v"}},
+	}
+	assert.Error(t, pKeyErr.save())
+
+	// marshalYAML and sealWithMeta error branches.
+	origMarshal := marshalYAML
+	t.Cleanup(func() { marshalYAML = origMarshal })
+	marshalYAML = func(any) ([]byte, error) { return nil, errors.New("marshal boom") }
+	pMarshalErr := &Provider{
+		filePath: path,
+		data:     localFile{Version: "1", Secrets: map[string]string{"K": "v"}},
+	}
+	assert.ErrorContains(t, pMarshalErr.save(), "local: marshal")
+
+	origSeal := sealWithMeta
+	t.Cleanup(func() { sealWithMeta = origSeal })
+	sealWithMeta = func(map[string]string, map[string]string, string) ([]byte, error) {
+		return nil, errors.New("seal boom")
+	}
+	pSealErr := &Provider{
+		filePath: path,
+		encCfg:   true,
+		keyMat:   "pass",
+		data:     localFile{Version: "1", Secrets: map[string]string{"K": "v"}},
+	}
+	assert.ErrorContains(t, pSealErr.save(), "seal boom")
+}
+
+func TestAppendAuditEntry_ErrorBranches(t *testing.T) {
+	dir := t.TempDir()
+	blockingFile := filepath.Join(dir, "blocker")
+	require.NoError(t, os.WriteFile(blockingFile, []byte("x"), 0o600))
+
+	// OpenFile failure when target path is an existing directory.
+	err := AppendAuditEntry(dir, AuditEntry{KeyNames: []string{"K"}, Op: "get"})
+	assert.Error(t, err)
+	assert.Contains(t, err.Error(), "audit: open")
+
+	// Parent path component is a file -> rotateAuditLog or MkdirAll error.
+	err = AppendAuditEntry(filepath.Join(blockingFile, "audit.log"), AuditEntry{KeyNames: []string{"K"}, Op: "get"})
+	assert.Error(t, err)
+
+	// jsonMarshal failure branch.
+	origJSONMarshal := jsonMarshal
+	t.Cleanup(func() { jsonMarshal = origJSONMarshal })
+	jsonMarshal = func(any) ([]byte, error) { return nil, errors.New("json boom") }
+	err = AppendAuditEntry(filepath.Join(dir, "audit.log"), AuditEntry{KeyNames: []string{"K"}, Op: "get"})
+	assert.ErrorContains(t, err, "audit: encode entry")
 }
