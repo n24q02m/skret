@@ -118,13 +118,16 @@ func trimCR(s string) string {
 	return s
 }
 
+// currentUser is os/user.Current, extracted so tests can simulate lookup failure.
+var currentUser = user.Current
+
 // AuditActor resolves who performed an operation: SKRET_ACTOR when the
 // caller (CI, an agent harness) declares it, otherwise the OS user.
 func AuditActor() string {
 	if a := os.Getenv("SKRET_ACTOR"); a != "" {
 		return sanitizeActor(a)
 	}
-	if u, err := user.Current(); err == nil && u.Username != "" {
+	if u, err := currentUser(); err == nil && u.Username != "" {
 		return sanitizeActor(u.Username)
 	}
 	for _, k := range []string{"USER", "USERNAME"} {
@@ -194,6 +197,8 @@ func (p *Provider) appendAudit(op string, keyNames ...string) error {
 // first append). It exists so adjacent surfaces that must record accesses
 // into the same trail the CLI reads -- the skret-mcp server logging its
 // read operations -- cannot drift from the format skret audit renders.
+var jsonMarshal = json.Marshal
+
 func AppendAuditEntry(path string, entry AuditEntry) error {
 	if err := rotateAuditLog(path); err != nil {
 		return fmt.Errorf("audit: rotate %q: %w", path, err)
@@ -205,7 +210,7 @@ func AppendAuditEntry(path string, entry AuditEntry) error {
 			return fmt.Errorf("audit: create dir %q: %w", dir, err)
 		}
 	}
-	line, err := json.Marshal(entry)
+	line, err := jsonMarshal(entry)
 	if err != nil {
 		return fmt.Errorf("audit: encode entry: %w", err)
 	}

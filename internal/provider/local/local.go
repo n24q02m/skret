@@ -299,6 +299,11 @@ func (p *Provider) ensureKey(legacy bool) error {
 	return nil
 }
 
+var (
+	sealWithMeta = keystore.SealWithMeta
+	marshalYAML  = yaml.Marshal
+)
+
 func (p *Provider) save() error {
 	var raw []byte
 	var err error
@@ -312,13 +317,13 @@ func (p *Provider) save() error {
 			// with its existing material until --encrypt-existing migrates it.
 			raw, err = keystore.SealLegacyWithMeta(p.data.Secrets, p.data.Meta, p.keyMat, nil)
 		} else {
-			raw, err = keystore.SealWithMeta(p.data.Secrets, p.data.Meta, p.keyMat)
+			raw, err = sealWithMeta(p.data.Secrets, p.data.Meta, p.keyMat)
 		}
 		if err != nil {
 			return err
 		}
 	} else {
-		raw, err = yaml.Marshal(&p.data)
+		raw, err = marshalYAML(&p.data)
 		if err != nil {
 			return fmt.Errorf("local: marshal: %w", err)
 		}

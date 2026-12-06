@@ -140,7 +140,7 @@ func (o *importOptions) runWithProvider(ctx context.Context, cmd *cobra.Command,
 		}
 
 		if o.onConflict == "skip" || o.onConflict == "fail" {
-			if _, hasConflict := existing[destKey]; hasConflict {
+			if _, hasConflict := existing[canonicalConflictKey(p, destKey)]; hasConflict {
 				if o.onConflict == "skip" {
 					skipped++
 					continue
@@ -207,7 +207,7 @@ func (o *importOptions) loadExisting(ctx context.Context, p provider.SecretProvi
 	exList, err := p.List(ctx, prefix)
 	if err == nil {
 		for _, s := range exList {
-			existing[s.Key] = struct{}{}
+			existing[canonicalConflictKey(p, s.Key)] = struct{}{}
 		}
 		return existing, nil
 	}
@@ -217,7 +217,7 @@ func (o *importOptions) loadExisting(ctx context.Context, p provider.SecretProvi
 		exBatch, bErr := p.GetBatch(ctx, orderedKeys)
 		if bErr == nil {
 			for _, s := range exBatch {
-				existing[s.Key] = struct{}{}
+				existing[canonicalConflictKey(p, s.Key)] = struct{}{}
 			}
 			return existing, nil
 		}
@@ -225,4 +225,15 @@ func (o *importOptions) loadExisting(ctx context.Context, p provider.SecretProvi
 	}
 
 	return existing, nil
+}
+
+// canonicalConflictKey normalizes key through provider.KeyNamer when implemented
+// so lossy backends (e.g. Azure DB_URL vs DB-URL) detect conflicts accurately.
+func canonicalConflictKey(p provider.SecretProvider, key string) string {
+	if kn, ok := p.(provider.KeyNamer); ok {
+		if ck, err := kn.CanonicalKey(key); err == nil {
+			return ck
+		}
+	}
+	return key
 }

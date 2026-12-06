@@ -3,7 +3,9 @@ package local
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"os"
+	"os/user"
 	"path/filepath"
 	"runtime"
 	"strings"
@@ -161,6 +163,30 @@ func TestReadAuditLog_MissingFile(t *testing.T) {
 func TestAuditActor_EnvOverrideWins(t *testing.T) {
 	t.Setenv("SKRET_ACTOR", "deploy-bot")
 	assert.Equal(t, "deploy-bot", AuditActor())
+}
+
+func TestAuditActor_FallbackBranches(t *testing.T) {
+	origCurrent := currentUser
+	t.Cleanup(func() { currentUser = origCurrent })
+
+	t.Setenv("SKRET_ACTOR", "")
+	currentUser = func() (*user.User, error) {
+		return &user.User{Username: `CORP\j doe`}, nil
+	}
+	assert.Equal(t, "j-doe", AuditActor())
+
+	currentUser = func() (*user.User, error) {
+		return nil, errors.New("no passwd entry")
+	}
+	t.Setenv("USER", "ci user")
+	t.Setenv("USERNAME", "winuser")
+	assert.Equal(t, "ci-user", AuditActor())
+
+	t.Setenv("USER", "")
+	assert.Equal(t, "winuser", AuditActor())
+
+	t.Setenv("USERNAME", "")
+	assert.Equal(t, "unknown", AuditActor())
 }
 
 func TestSanitizeActor(t *testing.T) {
