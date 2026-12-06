@@ -4,6 +4,39 @@ All notable changes to this project will be documented in this file.
 
 <!-- version list -->
 
+## v1.44.3-beta.1 (2026-12-06)
+
+### Bug Fixes
+
+- Close windows local provider coverage gaps and keynamer import conflicts
+  ([#1058](https://github.com/n24q02m/skret/pull/1058),
+  [`ae75030`](https://github.com/n24q02m/skret/commit/ae7503028a9c2aa0db33d27ef82e79f8c243e650))
+
+- Gate demo gif render behind render_demo dispatch
+  ([#1057](https://github.com/n24q02m/skret/pull/1057),
+  [`4a64d27`](https://github.com/n24q02m/skret/commit/4a64d274acba8f56028c803bfd51017ba2db1ee4))
+
+- **deps**: Update amannn/action-semantic-pull-request action to v6.1.4
+  ([#1048](https://github.com/n24q02m/skret/pull/1048),
+  [`9e2f0eb`](https://github.com/n24q02m/skret/commit/9e2f0ebe00b96291863b6e043d04ebffb5dd9a7d))
+
+- **deps**: Update anchore/sbom-action action to v0.24.4
+  ([#1050](https://github.com/n24q02m/skret/pull/1050),
+  [`30b590f`](https://github.com/n24q02m/skret/commit/30b590f66edf31ab328226dfa51c45a75df762e1))
+
+- **deps**: Update github/codeql-action action to v4.39.5
+  ([#1049](https://github.com/n24q02m/skret/pull/1049),
+  [`93f8f7a`](https://github.com/n24q02m/skret/commit/93f8f7afeb5ec0a6e507fc6a5d49696a198fc536))
+
+- **deps**: Update goreleaser/goreleaser to v2.20.3
+  ([#1051](https://github.com/n24q02m/skret/pull/1051),
+  [`edb749d`](https://github.com/n24q02m/skret/commit/edb749d84ab7cc1a1462d90046a117d6cc250940))
+
+- **deps**: Update module github.com/aws/smithy-go to v1.28.11
+  ([#1055](https://github.com/n24q02m/skret/pull/1055),
+  [`bbe2543`](https://github.com/n24q02m/skret/commit/bbe2543164e73451591b240c2a055ceaa94f7413))
+
+
 ## v1.44.2 (2026-12-02)
 
 ### Bug Fixes
