@@ -16,6 +16,10 @@ on:
           - beta
           - stable
           - update-taps
+      render_demo:
+        description: "Regenerate demo.gif and open a PR (opt-in; skipped on normal releases)"
+        required: false
+        type: boolean
       tag:
         description: "update-taps only: published stable release tag, for example v1.36.0"
         required: false
@@ -971,7 +975,7 @@ jobs:
   # ============================================================================
   render:
     name: Demo GIF render
-    if: github.event_name == 'workflow_dispatch' && inputs.release_type != 'update-taps'
+    if: github.event_name == 'workflow_dispatch' && inputs.release_type != 'update-taps' && inputs.render_demo == true
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
