@@ -4,6 +4,15 @@ All notable changes to this project will be documented in this file.
 
 <!-- version list -->
 
+## v1.44.4-beta.2 (2026-12-11)
+
+### Bug Fixes
+
+- Pin better-semantic-release action to v1.16.1 in cd workflow
+  ([#1065](https://github.com/n24q02m/skret/pull/1065),
+  [`2d51b24`](https://github.com/n24q02m/skret/commit/2d51b2443504b62006cdb398c9ff99bdb04bcaa0))
+
+
 ## v1.44.4-beta.1 (2026-12-11)
 
 ### Bug Fixes
