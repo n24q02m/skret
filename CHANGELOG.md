@@ -4,6 +4,38 @@ All notable changes to this project will be documented in this file.
 
 <!-- version list -->
 
+## v1.44.4-beta.1 (2026-12-11)
+
+### Bug Fixes
+
+- Bump golang.org/x/net to v0.64.0 for GO-2026-7051
+  ([#1064](https://github.com/n24q02m/skret/pull/1064),
+  [`59b8931`](https://github.com/n24q02m/skret/commit/59b8931a6ebb70447a2c100a4c717b44d0948074))
+
+- Override css-what >=8.1.0 and generalize BSR SHA pin test
+  ([#1064](https://github.com/n24q02m/skret/pull/1064),
+  [`59b8931`](https://github.com/n24q02m/skret/commit/59b8931a6ebb70447a2c100a4c717b44d0948074))
+
+- **deps**: Update aws-sdk-go-v2 monorepo ([#1059](https://github.com/n24q02m/skret/pull/1059),
+  [`da9f4ac`](https://github.com/n24q02m/skret/commit/da9f4ac72e3edb0e038705c6afb8dceea395bbb8))
+
+- **deps**: Update module github.com/aws/smithy-go to v1.28.13
+  ([#1062](https://github.com/n24q02m/skret/pull/1062),
+  [`19fc54d`](https://github.com/n24q02m/skret/commit/19fc54d8a16ebea4239240bbaf2ce65ecdc83568))
+
+- **deps**: Update module github.com/charmbracelet/bubbles to v1.0.1
+  ([#1063](https://github.com/n24q02m/skret/pull/1063),
+  [`c1806fa`](https://github.com/n24q02m/skret/commit/c1806faa8a6af999856f0ed044989d7a25a9382e))
+
+- **deps**: Update n24q02m/better-semantic-release digest to d0aace8
+  ([#1061](https://github.com/n24q02m/skret/pull/1061),
+  [`fb39246`](https://github.com/n24q02m/skret/commit/fb392462561d7c1066bf1bfcfa52a13fcce19e6e))
+
+- **deps**: Update sigstore/cosign-installer action to v4.1.4
+  ([#1060](https://github.com/n24q02m/skret/pull/1060),
+  [`1822900`](https://github.com/n24q02m/skret/commit/1822900347eafc2a2769f4d94aa67cefafb1e2d8))
+
+
 ## v1.44.3 (2026-12-06)
 
 
