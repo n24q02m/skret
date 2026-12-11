@@ -7,7 +7,7 @@ from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 CD_WORKFLOW = REPO_ROOT / ".github" / "workflows" / "cd.yml"
-G1_SHA = "57bd6dc6c79e88be36e4c569401c5aea21ee1e40"
+BSR_REPO = "n24q02m/better-semantic-release"
 
 
 class CandidateReleaseWorkflowTests(unittest.TestCase):
@@ -85,11 +85,20 @@ class CandidateReleaseWorkflowTests(unittest.TestCase):
 
     def test_release_uses_exact_signed_g1_actions(self) -> None:
         workflow = self.workflow()
-        version_pin = f"n24q02m/better-semantic-release@{G1_SHA}"
-        publisher_pin = f"n24q02m/better-semantic-release/publish-action@{G1_SHA}"
+        # Renovate bumps the digest, so check the pin shape instead of one SHA:
+        # a full commit SHA with a release tag comment, identical at every call
+        # site of the version action and the publish action.
+        pin_tail = r"@([0-9a-f]{40}) # (v\d+\.\d+\.\d+(?:-[0-9A-Za-z.]+)?)"
+        version_pins = re.findall(rf"{re.escape(BSR_REPO)}{pin_tail}", workflow)
+        publisher_pins = re.findall(
+            rf"{re.escape(BSR_REPO)}/publish-action{pin_tail}", workflow
+        )
         # Probe (triage) and release (prepare) both run the version action.
-        self.assertEqual(workflow.count(version_pin), 2)
-        self.assertEqual(workflow.count(publisher_pin), 1)
+        self.assertEqual(len(version_pins), 2)
+        self.assertEqual(len(publisher_pins), 1)
+        self.assertEqual(workflow.count(f"{BSR_REPO}@"), 2)
+        self.assertEqual(workflow.count(f"{BSR_REPO}/publish-action@"), 1)
+        self.assertEqual(len(set(version_pins + publisher_pins)), 1)
         self.assertNotIn("python-semantic-release/publish-action", workflow)
         for reference in re.findall(r"uses:\s+([^\s#]+)", workflow):
             if reference.startswith("n24q02m/better-semantic-release"):
