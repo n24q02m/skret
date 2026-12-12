@@ -4,6 +4,15 @@ All notable changes to this project will be documented in this file.
 
 <!-- version list -->
 
+## v1.44.5-beta.1 (2026-12-12)
+
+### Bug Fixes
+
+- Add -NoPath flag to install.ps1 and note cosign v3 requirement
+  ([#1066](https://github.com/n24q02m/skret/pull/1066),
+  [`f8c8f23`](https://github.com/n24q02m/skret/commit/f8c8f23eec2415c7430503c1b9683140b8d9b737))
+
+
 ## v1.44.4 (2026-12-11)
 
 
