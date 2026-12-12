@@ -122,6 +122,13 @@ class InstallerReleaseAssetTests(unittest.TestCase):
             self.assertIn("checksums.txt", source, script.name)
             self.assertIn("checksums.txt.bundle", source, script.name)
             self.assertIn("SKRET_INSECURE_SKIP_VERIFY", source, script.name)
+            self.assertIn("cosign v3+", source, script.name)
+
+    def test_install_ps1_supports_no_path_and_documents_script_invocation(self) -> None:
+        source = INSTALL_PS1.read_text(encoding="utf-8")
+        self.assertIn("[switch]$NoPath", source)
+        self.assertIn("if (-not $NoPath)", source)
+        self.assertNotIn("& install -Version", source)
 
     @unittest.skipUnless(shutil.which("sh"), "sh is required for the POSIX syntax check")
     def test_install_sh_passes_posix_syntax_check(self) -> None:
