@@ -205,7 +205,7 @@ expected=$(printf '%s' "$expected" | tr '[:upper:]' '[:lower:]')
 if [ "${SKRET_INSECURE_SKIP_VERIFY:-}" = "1" ]; then
   log "WARN: skipping cosign signature verification because SKRET_INSECURE_SKIP_VERIFY=1"
 else
-  command -v cosign >/dev/null 2>&1 || err "missing required signature verification tool: cosign (set SKRET_INSECURE_SKIP_VERIFY=1 only to bypass verification)"
+  command -v cosign >/dev/null 2>&1 || err "missing required signature verification tool: cosign v3+ (set SKRET_INSECURE_SKIP_VERIFY=1 only to bypass verification)"
   log "Verifying cosign Sigstore signature"
   curl -fsSL "$bundle_url" -o "$tmp/checksums.txt.bundle"
   [ -s "$tmp/checksums.txt.bundle" ] || err "missing or empty signature bundle for $VERSION"
@@ -214,7 +214,7 @@ else
       --certificate-identity-regexp "https://github.com/$REPO/.+" \
       --certificate-oidc-issuer "https://token.actions.githubusercontent.com" \
       "$tmp/checksums.txt" >/dev/null; then
-    err "signature verification failed for $VERSION. The download does not carry a valid Sigstore signature from $REPO. Set SKRET_INSECURE_SKIP_VERIFY=1 to install anyway."
+    err "signature verification failed for $VERSION (requires cosign v3+ for Sigstore bundle verification). The download does not carry a valid Sigstore signature from $REPO. Set SKRET_INSECURE_SKIP_VERIFY=1 to install anyway."
   fi
 fi
 

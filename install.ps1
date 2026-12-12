@@ -1,10 +1,11 @@
 # skret one-shot installer for Windows (PowerShell 5+).
 # Usage:
 #   iwr -useb https://github.com/n24q02m/skret/releases/latest/download/install.ps1 | iex
-#   iwr -useb https://github.com/n24q02m/skret/releases/latest/download/install.ps1 | iex; & install -Version v1.0.0
+#   iwr -useb https://github.com/n24q02m/skret/releases/latest/download/install.ps1 -OutFile install.ps1; .\install.ps1 -Version v1.0.0
 # Flags:
 #   -Version <tag>   install a specific release tag (default: latest)
 #   -Prefix <path>   install target dir (default: $env:LOCALAPPDATA\Programs\skret)
+#   -NoPath          do not add install dir to user PATH
 #   -Quiet           suppress progress output
 # Env:
 #   $env:SKRET_INSECURE_SKIP_VERIFY = "1"   install only with an explicit signature-verification bypass
@@ -16,6 +17,7 @@
 param(
     [string]$Version = "",
     [string]$Prefix = "",
+    [switch]$NoPath,
     [switch]$Quiet
 )
 
@@ -266,7 +268,7 @@ try {
         Log "WARN: skipping cosign signature verification because SKRET_INSECURE_SKIP_VERIFY=1"
     } else {
         if (-not (Get-Command cosign -ErrorAction SilentlyContinue)) {
-            Die "missing required signature verification tool: cosign (set `$env:SKRET_INSECURE_SKIP_VERIFY = '1' only to bypass verification)"
+            Die "missing required signature verification tool: cosign v3+ (set `$env:SKRET_INSECURE_SKIP_VERIFY = '1' only to bypass verification)"
         }
         Log "Verifying cosign Sigstore signature"
         $bundlePath = Join-Path $tmp "checksums.txt.bundle"
@@ -281,7 +283,7 @@ try {
             --certificate-oidc-issuer "https://token.actions.githubusercontent.com" `
             (Join-Path $tmp "checksums.txt") > $null
         if ($LASTEXITCODE -ne 0) {
-            Die "signature verification failed for $Version. The download does not carry a valid Sigstore signature from $Repo. Set `$env:SKRET_INSECURE_SKIP_VERIFY = '1' to install anyway."
+            Die "signature verification failed for $Version (requires cosign v3+ for Sigstore bundle verification). The download does not carry a valid Sigstore signature from $Repo. Set `$env:SKRET_INSECURE_SKIP_VERIFY = '1' to install anyway."
         }
     }
 
@@ -382,10 +384,12 @@ try {
     }
     $installOk = $true
 
-    $userPath = [Environment]::GetEnvironmentVariable("Path", "User")
-    if ($userPath -notlike "*$Prefix*") {
-        [Environment]::SetEnvironmentVariable("Path", "$userPath;$Prefix", "User")
-        Log "Added $Prefix to user PATH (restart shell to apply)"
+    if (-not $NoPath) {
+        $userPath = [Environment]::GetEnvironmentVariable("Path", "User")
+        if ($userPath -notlike "*$Prefix*") {
+            [Environment]::SetEnvironmentVariable("Path", "$userPath;$Prefix", "User")
+            Log "Added $Prefix to user PATH (restart shell to apply)"
+        }
     }
 
     Log "Installed: $installed"

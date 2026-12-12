@@ -13,12 +13,12 @@ validate the bounded `SAFE-ARCHIVE-V1` tree, atomically replace the binary, and 
 installed binary cannot report its version.
 
 ```bash
-# macOS or Linux; cosign must already be on PATH
+# macOS or Linux; cosign v3+ must already be on PATH
 curl -fsSL https://github.com/n24q02m/skret/releases/latest/download/install.sh | sh
 ```
 
 ```powershell
-# Windows; cosign must already be on PATH
+# Windows; cosign v3+ must already be on PATH
 iwr -useb https://github.com/n24q02m/skret/releases/latest/download/install.ps1 | iex
 ```
 
