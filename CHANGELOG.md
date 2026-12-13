@@ -4,6 +4,14 @@ All notable changes to this project will be documented in this file.
 
 <!-- version list -->
 
+## v1.44.6-beta.1 (2026-12-13)
+
+### Bug Fixes
+
+- Add pkg.go.dev badge to README ([#1068](https://github.com/n24q02m/skret/pull/1068),
+  [`44fa174`](https://github.com/n24q02m/skret/commit/44fa174281cd8df826daffcea1bb95bbe1e80707))
+
+
 ## v1.44.5 (2026-12-12)
 
 
