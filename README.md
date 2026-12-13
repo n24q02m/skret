@@ -13,6 +13,7 @@
   <a href="https://github.com/n24q02m/skret/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/n24q02m/skret/actions/workflows/ci.yml/badge.svg"></a>
   <a href="https://github.com/n24q02m/skret/actions/workflows/cd.yml"><img alt="CD" src="https://github.com/n24q02m/skret/actions/workflows/cd.yml/badge.svg"></a>
   <a href="https://codecov.io/gh/n24q02m/skret"><img alt="codecov" src="https://codecov.io/gh/n24q02m/skret/graph/badge.svg"></a>
+  <a href="https://pkg.go.dev/github.com/n24q02m/skret"><img alt="Go Reference" src="https://pkg.go.dev/badge/github.com/n24q02m/skret.svg"></a>
   <a href="https://goreportcard.com/report/github.com/n24q02m/skret"><img alt="Go Report Card" src="https://goreportcard.com/badge/github.com/n24q02m/skret"></a>
   <a href="https://github.com/n24q02m/skret/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/n24q02m/skret?display_name=tag&sort=semver"></a>
   <a href="LICENSE"><img alt="License: Apache-2.0" src="https://img.shields.io/github/license/n24q02m/skret"></a>
