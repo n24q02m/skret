@@ -4,6 +4,9 @@ All notable changes to this project will be documented in this file.
 
 <!-- version list -->
 
+## v1.44.6 (2026-12-13)
+
+
 ## v1.44.6-beta.1 (2026-12-13)
 
 ### Bug Fixes
