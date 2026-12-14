@@ -21,7 +21,7 @@ require (
 	github.com/aws/smithy-go v1.28.13
 	github.com/charmbracelet/bubbles v1.0.1
 	github.com/charmbracelet/bubbletea v1.3.11
-	github.com/charmbracelet/lipgloss v1.1.0
+	github.com/charmbracelet/lipgloss v1.1.1
 	github.com/googleapis/gax-go/v2 v2.27.0
 	github.com/oracle/oci-go-sdk/v65 v65.130.0
 	github.com/spf13/cobra v1.10.2
