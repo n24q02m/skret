@@ -4,6 +4,50 @@ All notable changes to this project will be documented in this file.
 
 <!-- version list -->
 
+## v1.45.0-beta.1 (2026-12-18)
+
+### Bug Fixes
+
+- **deps**: Update actions/create-github-app-token action to v3.4.0
+  ([#1077](https://github.com/n24q02m/skret/pull/1077),
+  [`861234f`](https://github.com/n24q02m/skret/commit/861234f6dcd086748ea497fb2fbbc242e42503d1))
+
+- **deps**: Update aws-sdk-go-v2 monorepo ([#1073](https://github.com/n24q02m/skret/pull/1073),
+  [`5f5584f`](https://github.com/n24q02m/skret/commit/5f5584f0beaacac1f5f3f9c0e61db2abd9ceb022))
+
+- **deps**: Update github/codeql-action action to v4.39.6
+  ([#1078](https://github.com/n24q02m/skret/pull/1078),
+  [`daaaa86`](https://github.com/n24q02m/skret/commit/daaaa86968402493b1b3d5e5cd889ee7cab8afc3))
+
+- **deps**: Update go to v1.27.5 ([#1076](https://github.com/n24q02m/skret/pull/1076),
+  [`6ca2bee`](https://github.com/n24q02m/skret/commit/6ca2bee22bcf9a48d064c18e588206922ad4ecef))
+
+- **deps**: Update goreleaser/goreleaser to v2.20.5
+  ([#1069](https://github.com/n24q02m/skret/pull/1069),
+  [`03c086e`](https://github.com/n24q02m/skret/commit/03c086e701aa2cdc8de90bfaf722ff0b15d70afa))
+
+- **deps**: Update module github.com/Azure/azure-sdk-for-go/sdk/azcore to v1.24.1
+  ([#1074](https://github.com/n24q02m/skret/pull/1074),
+  [`e424b38`](https://github.com/n24q02m/skret/commit/e424b38e02d575e80843d8bde5bf32e66b5c7f2d))
+
+- **deps**: Update module github.com/charmbracelet/bubbletea to v1.3.11
+  ([#1070](https://github.com/n24q02m/skret/pull/1070),
+  [`be641fb`](https://github.com/n24q02m/skret/commit/be641fbabda9995dfdaf51b35be145f3a3112026))
+
+- **deps**: Update module github.com/charmbracelet/lipgloss to v1.1.1
+  ([#1071](https://github.com/n24q02m/skret/pull/1071),
+  [`d38e583`](https://github.com/n24q02m/skret/commit/d38e583783e74f3325f1690f741a2771c7fdd366))
+
+- **deps**: Update module github.com/googleapis/gax-go/v2 to v2.27.1
+  ([#1072](https://github.com/n24q02m/skret/pull/1072),
+  [`a6e9d25`](https://github.com/n24q02m/skret/commit/a6e9d257c877c85dd5b87106f81e96e45d9d3b78))
+
+### Features
+
+- Sync coderabbit config ([#1075](https://github.com/n24q02m/skret/pull/1075),
+  [`0e533a8`](https://github.com/n24q02m/skret/commit/0e533a834bbd98d5472519053a8ae0bf49adaa76))
+
+
 ## v1.44.6 (2026-12-13)
 
 
