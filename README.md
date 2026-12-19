@@ -355,7 +355,16 @@ and non-interactive behavior — against a freshly built binary.
 <!-- END: AUTO-GENERATED-CROSS-PROMO -->
 
 
-If skret saves your team the Doppler seat cost or the Infisical ops overhead, please consider sponsoring continued development.
+If skret saves your team the Doppler seat cost or the Infisical ops overhead, please consider sponsoring continued development via [GitHub Sponsors](https://github.com/sponsors/n24q02m) ($5, $25, $100 monthly, or custom amount). All tools remain open source under the Apache-2.0 license.
+
+| Tier | Frequency | What it supports |
+| --- | --- | --- |
+| **$5** | Monthly | Ongoing CI maintenance, dependency updates, and security patches. |
+| **$25** | Monthly | Active releases, bug fixes, docs improvements, and prioritized issue triage (best-effort, no formal SLA). |
+| **$100** | Monthly | Teams running `skret` or the MCP server stack in daily workflows; prioritized bug triage and roadmap input. |
+| **Custom** | Monthly or one-time | Choose any custom amount directly on GitHub Sponsors. |
+
+Need custom MCP integration, self-hosted hardening, or scoped commercial support across `crg`, `email`, `notion`, `wet`, and `skret`? See [Sponsors & Support](https://docs.n24q02m.com/support/) or email [contact@n24q02m.com](mailto:contact@n24q02m.com).
 
 ## Acknowledgments
 
