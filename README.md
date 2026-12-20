@@ -364,7 +364,7 @@ If skret saves your team the Doppler seat cost or the Infisical ops overhead, pl
 | **$100** | Monthly | Teams running `skret` or the MCP server stack in daily workflows; prioritized bug triage and roadmap input. |
 | **Custom** | Monthly or one-time | Choose any custom amount directly on GitHub Sponsors. |
 
-Need custom MCP integration, self-hosted hardening, or scoped commercial support across `crg`, `email`, `notion`, `wet`, and `skret`? See [Sponsors & Support](https://docs.n24q02m.com/support/) or email [contact@n24q02m.com](mailto:contact@n24q02m.com).
+Need custom MCP integration, self-hosted hardening, or scoped commercial support ($199 setup, $399 custom MCP sprint, $100/mo advisory)? See [Sponsors & Support](https://docs.n24q02m.com/support/) or email [contact@n24q02m.com](mailto:contact@n24q02m.com).
 
 ## Acknowledgments
 
