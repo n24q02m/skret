@@ -4,6 +4,41 @@ All notable changes to this project will be documented in this file.
 
 <!-- version list -->
 
+## v1.46.0-beta.1 (2026-12-22)
+
+### Bug Fixes
+
+- Replace personal email with public contact address
+  ([#1079](https://github.com/n24q02m/skret/pull/1079),
+  [`916b312`](https://github.com/n24q02m/skret/commit/916b312a0bfe9b3d227a1102174fd0342f923339))
+
+- **deps**: Update goreleaser/goreleaser to v2.20.6
+  ([#1082](https://github.com/n24q02m/skret/pull/1082),
+  [`af7aeba`](https://github.com/n24q02m/skret/commit/af7aeba6a86bb214cd667daab85d853dbe113bbc))
+
+- **deps**: Update n24q02m/better-semantic-release action to v1.16.2
+  ([#1083](https://github.com/n24q02m/skret/pull/1083),
+  [`6cbceb3`](https://github.com/n24q02m/skret/commit/6cbceb3241dbc32b7a07847f88c4456fd5b8b4bb))
+
+### Chores
+
+- Align README support pricing and remove redundant FUNDING.yml
+  ([#1081](https://github.com/n24q02m/skret/pull/1081),
+  [`9864f37`](https://github.com/n24q02m/skret/commit/9864f37d7cfd7144e5ddcf299acaddfb16e25136))
+
+### Continuous Integration
+
+- Upgrade SocketDev/action to v1.4.0 with shims disabled
+  ([#1084](https://github.com/n24q02m/skret/pull/1084),
+  [`23dde32`](https://github.com/n24q02m/skret/commit/23dde32b8a5a2a5265a09f0b6950b036b161e5ba))
+
+### Features
+
+- Add GitHub Sponsors tiers and commercial support CTA
+  ([#1080](https://github.com/n24q02m/skret/pull/1080),
+  [`2e1596d`](https://github.com/n24q02m/skret/commit/2e1596d7e268d3ff8f97016e454d1b6cbca9fe68))
+
+
 ## v1.45.0 (2026-12-18)
 
 
