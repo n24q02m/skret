@@ -4,6 +4,33 @@ All notable changes to this project will be documented in this file.
 
 <!-- version list -->
 
+## v1.46.1-beta.2 (2026-12-27)
+
+### Bug Fixes
+
+- **deps**: Update alpine Docker tag to v3.25 ([#1089](https://github.com/n24q02m/skret/pull/1089),
+  [`bab6625`](https://github.com/n24q02m/skret/commit/bab6625ed6cf27545799a3b926bbb0d7039f8779))
+
+- **deps**: Update aws-sdk-go-v2 monorepo ([#1088](https://github.com/n24q02m/skret/pull/1088),
+  [`d1b7587`](https://github.com/n24q02m/skret/commit/d1b75876edad4ba4904a5f4af4d75c099f06b56f))
+
+- **deps**: Update google/osv-scanner-action action to v2.8.0
+  ([#1090](https://github.com/n24q02m/skret/pull/1090),
+  [`e52098e`](https://github.com/n24q02m/skret/commit/e52098e0996d7623b41e65aab2c3a613383740ba))
+
+- **deps**: Update module cloud.google.com/go/secretmanager to v1.26.0
+  ([#1091](https://github.com/n24q02m/skret/pull/1091),
+  [`33c10d2`](https://github.com/n24q02m/skret/commit/33c10d25911409f2393ff17c48f5c139c21e230f))
+
+- **deps**: Update peter-evans/create-pull-request action to v8.1.4
+  ([#1087](https://github.com/n24q02m/skret/pull/1087),
+  [`3bf3917`](https://github.com/n24q02m/skret/commit/3bf3917fb5f0ccef7b308405be077894bddf22e5))
+
+- **docs**: Bump domutils to >=4.1.0 to resolve OSV alert
+  ([#1092](https://github.com/n24q02m/skret/pull/1092),
+  [`7c7215d`](https://github.com/n24q02m/skret/commit/7c7215dfe0c4cc08909c8f2244a3aec18b866b6b))
+
+
 ## v1.46.1-beta.1 (2026-12-27)
 
 ### Bug Fixes
