@@ -4,6 +4,19 @@ All notable changes to this project will be documented in this file.
 
 <!-- version list -->
 
+## v1.46.1-beta.1 (2026-12-27)
+
+### Bug Fixes
+
+- **deps**: Update github/codeql-action action to v4.39.7
+  ([#1085](https://github.com/n24q02m/skret/pull/1085),
+  [`4e5289c`](https://github.com/n24q02m/skret/commit/4e5289c7c80c3e8018d7ee32cd585b9be85a5253))
+
+- **deps**: Update module github.com/zalando/go-keyring to v0.2.9
+  ([#1086](https://github.com/n24q02m/skret/pull/1086),
+  [`2dfd892`](https://github.com/n24q02m/skret/commit/2dfd892b4d68a8e4cc84d4d3cbec4db17aaf81f4))
+
+
 ## v1.46.0 (2026-12-22)
 
 
