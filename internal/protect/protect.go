@@ -74,7 +74,7 @@ var tokenRules = []rule{
 	{"npm-token", regexp.MustCompile(`npm_[A-Za-z0-9]{36}`), true},
 	{"pypi-token", regexp.MustCompile(`pypi-AgEIcHlwaS5vcmc[A-Za-z0-9_-]{50,}`), true},
 	{"private-key", regexp.MustCompile(`-----BEGIN ((RSA|DSA|EC|OPENSSH|PGP|ENCRYPTED) )?PRIVATE KEY( BLOCK)?-----`), true},
-	{"age-secret-key", regexp.MustCompile(`AGE-SECRET-KEY-1[QPZRY9X8GF2TVDW0S3JN54KHCE6MUA7L]{58}`), true},
+	{"age-secret-key", regexp.MustCompile(`AGE-SECRET-KEY-(?:PQ-)?1[QPZRY9X8GF2TVDW0S3JN54KHCE6MUA7L]{58,}`), true},
 }
 
 // templateSuffixes mark committed templates of env files (".env.example"),

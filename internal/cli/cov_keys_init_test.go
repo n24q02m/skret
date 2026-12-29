@@ -78,7 +78,7 @@ func TestCovCKeysInit_TableReportsGeneratedThenReusedKeyring(t *testing.T) {
 
 	_, stderr, err := runKeysCmd(t, dir, "", "keys", "init")
 	require.NoError(t, err)
-	assert.Contains(t, stderr, "generated age X25519 identity stored in OS keyring")
+	assert.Contains(t, stderr, "generated age mlkem768x25519 identity stored in OS keyring")
 
 	stored, ok := keystore.KeyringMaterial()
 	require.True(t, ok, "the generated identity must be in the keyring")

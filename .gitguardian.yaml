@@ -24,3 +24,5 @@ secret:
     # literal alone, not a real credential.
     - name: protect age-secret-key test fixture (fabricated, not a real secret)
       match: AGE-SECRET-KEY-1
+    - name: protect pq age-secret-key test fixture (fabricated, not a real secret)
+      match: AGE-SECRET-KEY-PQ-1

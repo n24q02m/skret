@@ -3,6 +3,7 @@ package keystore
 import (
 	"bytes"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -15,14 +16,26 @@ import (
 
 const testMaterial = "unit-test-key-material"
 
-// testIdentity is a real age X25519 private key (AGE-SECRET-KEY-1...)
-// generated once per test binary; tests that need the X25519 arm use it.
+// testIdentity is a real post-quantum hybrid age private key
+// (AGE-SECRET-KEY-PQ-1...) generated once per test binary.
 var testIdentity = func() string {
 	id, err := GenerateIdentity()
 	if err != nil {
 		panic(err)
 	}
 	return id
+}()
+
+// testLegacyX25519Identity is a legacy age X25519 private key
+// (AGE-SECRET-KEY-1...) generated once per test binary to verify backward
+// compatibility with pre-existing X25519 vaults and SKRET_AGE_KEY values.
+var testLegacyX25519Identity = func() string {
+	//nolint:staticcheck // SA1019: test fixture for legacy X25519 backward compatibility
+	id, err := age.GenerateX25519Identity()
+	if err != nil {
+		panic(err)
+	}
+	return id.String()
 }()
 
 // exitCodeOf asserts the error implements the interface pkg/skret.ExitCode
@@ -74,19 +87,58 @@ func TestSealOpenRoundTrip(t *testing.T) {
 	}
 }
 
-func TestSealOpenRoundTripX25519(t *testing.T) {
-	// A real age private key material selects the X25519 arm: the file
-	// carries an X25519 recipient stanza and decrypts with the same key.
+func TestSealOpenRoundTripHybridPQ(t *testing.T) {
+	// A generated post-quantum hybrid age private key selects the
+	// mlkem768x25519 arm: the file carries an mlkem768x25519 recipient stanza
+	// and decrypts with the same key.
 	secrets := map[string]string{"API_KEY": "value-1", "DB_PASS": "s3cr3t"}
 	raw, err := Seal(secrets, testIdentity)
 	require.NoError(t, err)
 	assert.True(t, Detect(raw))
-	assert.Equal(t, "X25519", StanzaKind(raw))
-	assert.NotContains(t, "scrypt", string(raw))
+	assert.Equal(t, "mlkem768x25519", StanzaKind(raw))
+	assert.NotContains(t, string(raw), "-> scrypt ")
 
 	got, err := Open(raw, testIdentity)
 	require.NoError(t, err)
 	assert.Equal(t, secrets, got)
+
+	// Sealing to the corresponding hybrid public key (age1pq1...) must also
+	// round-trip cleanly with the private key.
+	pqID, err := age.ParseHybridIdentity(testIdentity)
+	require.NoError(t, err)
+	sealedByPub, err := Seal(secrets, pqID.Recipient().String())
+	require.NoError(t, err)
+	assert.Equal(t, "mlkem768x25519", StanzaKind(sealedByPub))
+	gotPub, err := Open(sealedByPub, testIdentity)
+	require.NoError(t, err)
+	assert.Equal(t, secrets, gotPub)
+}
+
+func TestSealOpenRoundTripLegacyX25519(t *testing.T) {
+	// Existing legacy X25519 private keys (AGE-SECRET-KEY-1...), public keys
+	// (age1...), and pre-existing X25519 envelopes must remain readable and
+	// sealable without breaking existing vaults.
+	secrets := map[string]string{"API_KEY": "legacy-1", "DB_PASS": "s3cr3t"}
+	raw, err := Seal(secrets, testLegacyX25519Identity)
+	require.NoError(t, err)
+	assert.True(t, Detect(raw))
+	assert.Equal(t, "X25519", StanzaKind(raw))
+	assert.NotContains(t, string(raw), "-> scrypt ")
+
+	got, err := Open(raw, testLegacyX25519Identity)
+	require.NoError(t, err)
+	assert.Equal(t, secrets, got)
+
+	// Sealing to a legacy X25519 public key (age1...) and opening an envelope
+	// encrypted directly by external age X25519 must both succeed.
+	x25519ID, err := age.ParseX25519Identity(testLegacyX25519Identity)
+	require.NoError(t, err)
+	sealedByPub, err := Seal(secrets, x25519ID.Recipient().String())
+	require.NoError(t, err)
+	assert.Equal(t, "X25519", StanzaKind(sealedByPub))
+	gotPub, err := Open(sealedByPub, testLegacyX25519Identity)
+	require.NoError(t, err)
+	assert.Equal(t, secrets, gotPub)
 }
 
 func TestSealEnvelopeShape(t *testing.T) {
@@ -182,16 +234,22 @@ func TestParseIdentityRejectsNonAgeKey(t *testing.T) {
 
 	id, err := ParseIdentity(testIdentity)
 	require.NoError(t, err)
-	assert.Equal(t, testIdentity, id.String())
+	assert.Equal(t, testIdentity, id.(fmt.Stringer).String())
+
+	legacyID, err := ParseIdentity(testLegacyX25519Identity)
+	require.NoError(t, err)
+	assert.Equal(t, testLegacyX25519Identity, legacyID.(fmt.Stringer).String())
 }
 
 func TestGenerateIdentityIsBech32AgeKey(t *testing.T) {
 	key, err := GenerateIdentity()
 	require.NoError(t, err)
-	assert.True(t, strings.HasPrefix(key, "AGE-SECRET-KEY-1"), "age private keys are bech32 with the AGE-SECRET-KEY- HRP")
+	assert.True(t, strings.HasPrefix(key, "AGE-SECRET-KEY-PQ-1"), "generated age private keys must be post-quantum hybrid bech32 keys")
 	assert.False(t, IsAgeIdentity("hunter2-passphrase"))
 	assert.True(t, IsAgeIdentity(key))
-	assert.Equal(t, "X25519", RecipientKind(key))
+	assert.True(t, IsAgeIdentity(testLegacyX25519Identity))
+	assert.Equal(t, "mlkem768x25519", RecipientKind(key))
+	assert.Equal(t, "X25519", RecipientKind(testLegacyX25519Identity))
 	assert.Equal(t, "scrypt", RecipientKind("hunter2-passphrase"))
 }
 
@@ -370,7 +428,7 @@ func TestGenerateAndStoreKeyring(t *testing.T) {
 
 	key, err := GenerateIdentity()
 	require.NoError(t, err)
-	assert.True(t, strings.HasPrefix(key, "AGE-SECRET-KEY-1"), "generated key must be a bech32 age private key")
+	assert.True(t, strings.HasPrefix(key, "AGE-SECRET-KEY-PQ-1"), "generated key must be a post-quantum hybrid bech32 age private key")
 	require.True(t, IsAgeIdentity(key))
 
 	require.NoError(t, StoreKeyring(key))
@@ -508,7 +566,7 @@ func TestShannonBits(t *testing.T) {
 // one whose payload simply has no secrets loads as an empty store (never a
 // nil map).
 func TestOpenWithMetaPayloadEdgeCases(t *testing.T) {
-	id, err := age.ParseX25519Identity(testIdentity)
+	id, err := age.ParseHybridIdentity(testIdentity)
 	require.NoError(t, err)
 
 	encryptRaw := func(plaintext []byte) []byte {
@@ -548,13 +606,20 @@ func TestStanzaKindUnknownHeader(t *testing.T) {
 	assert.Equal(t, "unknown", StanzaKind([]byte("age-encryption.org/v1\n--- \n")))
 }
 
-// TestRecipientKindArms: age private keys and age public keys both report
-// the X25519 arm; anything else is passphrase material (scrypt).
+// TestRecipientKindArms: post-quantum hybrid keys report "mlkem768x25519",
+// legacy X25519 keys report "X25519", and anything else is passphrase
+// material ("scrypt").
 func TestRecipientKindArms(t *testing.T) {
-	assert.Equal(t, "X25519", RecipientKind(testIdentity))
-	id, err := age.ParseX25519Identity(testIdentity)
+	assert.Equal(t, "mlkem768x25519", RecipientKind(testIdentity))
+	pqID, err := age.ParseHybridIdentity(testIdentity)
 	require.NoError(t, err)
-	assert.Equal(t, "X25519", RecipientKind(id.Recipient().String()))
+	assert.Equal(t, "mlkem768x25519", RecipientKind(pqID.Recipient().String()))
+
+	assert.Equal(t, "X25519", RecipientKind(testLegacyX25519Identity))
+	x25519ID, err := age.ParseX25519Identity(testLegacyX25519Identity)
+	require.NoError(t, err)
+	assert.Equal(t, "X25519", RecipientKind(x25519ID.Recipient().String()))
+
 	assert.Equal(t, "scrypt", RecipientKind(testMaterial))
 }
 

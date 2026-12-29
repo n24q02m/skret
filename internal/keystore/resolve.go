@@ -106,9 +106,13 @@ func ResolveIdentity(opts ResolveOpts) (*Result, error) {
 	return res, nil
 }
 
-// IsAgeIdentity reports whether s parses as an age X25519 private key
+// IsAgeIdentity reports whether s parses as an age private key — either a
+// post-quantum hybrid key (AGE-SECRET-KEY-PQ-1...) or a legacy X25519 key
 // (AGE-SECRET-KEY-1...).
 func IsAgeIdentity(s string) bool {
+	if _, err := age.ParseHybridIdentity(s); err == nil {
+		return true
+	}
 	_, err := age.ParseX25519Identity(s)
 	return err == nil
 }

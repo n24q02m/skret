@@ -10,10 +10,10 @@ import (
 )
 
 // TestSealToPublicKeyOpensWithPrivateKey pins the encrypt-only arm of
-// recipientFor: material that is an age public key (age1...) seals an
-// envelope that only the matching private key opens.
+// recipientFor: material that is an age public key (age1pq1... or legacy
+// age1...) seals an envelope that only the matching private key opens.
 func TestSealToPublicKeyOpensWithPrivateKey(t *testing.T) {
-	id, err := age.ParseX25519Identity(testIdentity)
+	id, err := age.ParseHybridIdentity(testIdentity)
 	require.NoError(t, err)
 
 	raw, err := Seal(map[string]string{"API_KEY": "value-1"}, id.Recipient().String())

@@ -374,7 +374,8 @@ func TestKeysInitLegacyMigrationToAge(t *testing.T) {
 func TestKeysInitLegacyMigrationToRealAgeKey(t *testing.T) {
 	// The documented new contract: SKRET_AGE_KEY holds a real age private
 	// key. The legacy envelope opens with the legacy material exported as
-	// SKRET_LOCAL_KEY; the migrated file is sealed to the X25519 identity.
+	// SKRET_LOCAL_KEY; the migrated file is sealed to the post-quantum hybrid
+	// identity.
 	identity, err := keystore.GenerateIdentity()
 	require.NoError(t, err)
 	t.Setenv(keystore.EnvKeyPrimary, identity)
@@ -387,12 +388,12 @@ func TestKeysInitLegacyMigrationToRealAgeKey(t *testing.T) {
 	require.NoError(t, err)
 	var payload keysInitResult
 	require.NoError(t, json.Unmarshal([]byte(stdout), &payload))
-	assert.Equal(t, "X25519", payload.KDF, "a real age key must select the X25519 arm")
+	assert.Equal(t, "mlkem768x25519", payload.KDF, "a generated age key must select the mlkem768x25519 arm")
 	assert.Equal(t, "env:"+keystore.EnvKeyPrimary, payload.KeySource)
 
 	raw, err := os.ReadFile(filepath.Join(dir, ".secrets.dev.yaml"))
 	require.NoError(t, err)
-	assert.Equal(t, "X25519", keystore.StanzaKind(raw), "file must carry an X25519 recipient stanza")
+	assert.Equal(t, "mlkem768x25519", keystore.StanzaKind(raw), "file must carry an mlkem768x25519 recipient stanza")
 	secrets, err := keystore.Open(raw, identity)
 	require.NoError(t, err)
 	assert.Equal(t, "postgres://dev:dev@localhost/db", secrets["DATABASE_URL"])
@@ -400,7 +401,7 @@ func TestKeysInitLegacyMigrationToRealAgeKey(t *testing.T) {
 
 func TestKeysInitRealAgeKeyPlaintextMigration(t *testing.T) {
 	// Plaintext file + real age key: one command converts the file to the
-	// standard age format sealed to the X25519 keypair.
+	// standard age format sealed to the post-quantum hybrid keypair.
 	identity, err := keystore.GenerateIdentity()
 	require.NoError(t, err)
 	t.Setenv(keystore.EnvKeyPrimary, identity)
@@ -413,7 +414,7 @@ func TestKeysInitRealAgeKeyPlaintextMigration(t *testing.T) {
 	raw, err := os.ReadFile(filepath.Join(dir, ".secrets.dev.yaml"))
 	require.NoError(t, err)
 	assert.True(t, keystore.Detect(raw))
-	assert.Equal(t, "X25519", keystore.StanzaKind(raw))
+	assert.Equal(t, "mlkem768x25519", keystore.StanzaKind(raw))
 	assert.NotContains(t, string(raw), "postgres://dev:dev@localhost/db")
 
 	secrets, err := keystore.Open(raw, identity)
