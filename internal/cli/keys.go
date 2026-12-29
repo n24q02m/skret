@@ -338,7 +338,7 @@ func reportKeysInit(cmd *cobra.Command, format string, r keysInitResult) {
 	w := cmd.ErrOrStderr()
 	switch {
 	case r.KeyringStored:
-		fmt.Fprintln(w, "Key material: generated age X25519 identity stored in OS keyring (service \"skret\")")
+		fmt.Fprintln(w, "Key material: generated age mlkem768x25519 identity stored in OS keyring (service \"skret\")")
 	case r.KeySource == keystore.SourceKeyring:
 		fmt.Fprintln(w, "Key material: existing OS keyring material reused (service \"skret\")")
 	case r.KDF == "scrypt":

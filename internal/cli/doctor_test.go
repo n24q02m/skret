@@ -655,7 +655,7 @@ environments:
 
 	_, stderr, err := runDoctorCmd(t)
 	require.NoError(t, err)
-	assert.Contains(t, stderr, "PASS encryption[dev]: encrypted (format age-encryption.org/v1, kdf X25519, key from env:SKRET_AGE_KEY)")
+	assert.Contains(t, stderr, "PASS encryption[dev]: encrypted (format age-encryption.org/v1, kdf mlkem768x25519, key from env:SKRET_AGE_KEY)")
 	assert.Contains(t, stderr, "PASS provider[dev]: file loads (1 secret(s))")
 }
 

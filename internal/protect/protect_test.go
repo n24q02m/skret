@@ -58,6 +58,14 @@ func TestCheck_DetectsEveryTokenFormat(t *testing.T) {
 	}
 }
 
+func TestCheck_DetectsPQAgeSecretKey(t *testing.T) {
+	c := newChecker(t, Options{})
+	pqKey := fakeToken("AGE-SECRET-"+"KEY-PQ-1", "QPZRY9X8", 109)
+	findings := c.Check("src/settings.yaml", []byte("key: "+pqKey+"\n"))
+	require.Len(t, findings, 1, "findings: %+v", findings)
+	assert.Equal(t, Finding{File: "src/settings.yaml", Line: 1, Rule: "age-secret-key"}, findings[0])
+}
+
 func TestCheck_EveryRuleIsTested(t *testing.T) {
 	tested := fakeTokens()
 	for _, name := range newChecker(t, Options{}).RuleNames() {

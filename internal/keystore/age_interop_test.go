@@ -27,9 +27,9 @@ import (
 	"time"
 
 	// The external-CLI interop tests below build filippo.io/age/cmd/age as
-	// a subprocess, which pulls the agessh package and this module. A blank
-	// import keeps it in go.mod/go.sum (go mod tidy would otherwise prune
-	// the sums the subprocess build needs in -mod=readonly mode).
+	// a subprocess, which pulls the agessh, tag, and edwards25519 packages.
+	// Blank imports keep their checksums in go.mod/go.sum in -mod=readonly mode.
+	_ "filippo.io/age/tag"
 	_ "filippo.io/edwards25519"
 
 	"filippo.io/age"
@@ -153,7 +153,7 @@ func TestAgeInteropSkretSealsToExternalKeygenKey(t *testing.T) {
 	secrets := map[string]string{"KEY": "external-keypair-value"}
 	sealed, err := SealWithMeta(secrets, nil, pubkey)
 	require.NoError(t, err)
-	require.Equal(t, "X25519", StanzaKind(sealed))
+	require.Equal(t, RecipientKind(pubkey), StanzaKind(sealed))
 
 	filePath := filepath.Join(dir, "secrets.yaml")
 	require.NoError(t, os.WriteFile(filePath, sealed, 0o600))
