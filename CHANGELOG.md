@@ -4,6 +4,27 @@ All notable changes to this project will be documented in this file.
 
 <!-- version list -->
 
+## v1.46.2-beta.1 (2026-12-29)
+
+### Bug Fixes
+
+- Support post-quantum hybrid age keys with x25519 compatibility
+  ([#1097](https://github.com/n24q02m/skret/pull/1097),
+  [`742b11c`](https://github.com/n24q02m/skret/commit/742b11c171e20c75d41c1940e04652c84a190f1a))
+
+- **deps**: Update actions/create-github-app-token action to v3.5.0
+  ([#1093](https://github.com/n24q02m/skret/pull/1093),
+  [`1fb925a`](https://github.com/n24q02m/skret/commit/1fb925a9fb15cdf2e02dcf85ffad5ddece713100))
+
+- **deps**: Update module github.com/aws/smithy-go to v1.32.0
+  ([#1095](https://github.com/n24q02m/skret/pull/1095),
+  [`5f6959d`](https://github.com/n24q02m/skret/commit/5f6959d7d8a5561f6de5b05c72e3b7e57b721d66))
+
+- **deps**: Update module github.com/oracle/oci-go-sdk/v65 to v65.134.1
+  ([#1096](https://github.com/n24q02m/skret/pull/1096),
+  [`3aaa927`](https://github.com/n24q02m/skret/commit/3aaa9270d768c20f304ee784d3d5252b063ad45e))
+
+
 ## v1.46.1 (2026-12-27)
 
 
