@@ -4,6 +4,34 @@ All notable changes to this project will be documented in this file.
 
 <!-- version list -->
 
+## v1.46.3-beta.1 (2027-01-01)
+
+### Bug Fixes
+
+- **deps**: Update aws-sdk-go-v2 monorepo ([#1098](https://github.com/n24q02m/skret/pull/1098),
+  [`c353b98`](https://github.com/n24q02m/skret/commit/c353b9861d5e36b05d52143eca6cd3d6e00fe51f))
+
+- **deps**: Update google/osv-scanner-action action to v2.8.1
+  ([#1099](https://github.com/n24q02m/skret/pull/1099),
+  [`718adfd`](https://github.com/n24q02m/skret/commit/718adfdb912f73cb2bd85d828078f55e21490d95))
+
+- **deps**: Update goreleaser/goreleaser to v2.20.7
+  ([#1100](https://github.com/n24q02m/skret/pull/1100),
+  [`0977de5`](https://github.com/n24q02m/skret/commit/0977de5f9f3c0ce65cf46034ffe67c53840a24be))
+
+- **deps**: Update module github.com/aws/smithy-go to v1.32.1
+  ([#1104](https://github.com/n24q02m/skret/pull/1104),
+  [`d53e7f9`](https://github.com/n24q02m/skret/commit/d53e7f97bf1e2d799d6e98150d3660f7118ff672))
+
+- **deps**: Update module golang.org/x/crypto to v0.62.0
+  ([#1102](https://github.com/n24q02m/skret/pull/1102),
+  [`db3f09d`](https://github.com/n24q02m/skret/commit/db3f09da662ea381fca74faad044e669cd60f685))
+
+- **hub**: Bump ws override to >=8.23.4 for OSV advisories
+  ([#1103](https://github.com/n24q02m/skret/pull/1103),
+  [`5f5784e`](https://github.com/n24q02m/skret/commit/5f5784e8ad7c69d3ed0cfa2e497336f5657b318b))
+
+
 ## v1.46.2 (2026-12-29)
 
 
